@@ -1,0 +1,525 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using AegisSeeker.Core;
+
+namespace AegisSeeker.App;
+
+public partial class MainWindow : Window
+{
+    private readonly StartupTimelineService _timelineService;
+    private readonly StartupTimelineRepository _timelineRepository;
+    private readonly AegisSeekerSettingsStore _settingsStore;
+    private readonly IPerformanceSnapshotReader _performanceReader;
+    private readonly OllamaLocalAssistantClient _localAssistantClient;
+    private readonly DispatcherTimer _performanceTimer;
+    private readonly string _databasePath;
+    private readonly ObservableCollection<LocalChatMessage> _localChatMessages = [];
+    private readonly List<LocalAssistantTurn> _localAssistantConversation = [];
+    private AegisSeekerSettings _settings;
+    private PerformanceSnapshot? _latestPerformanceSnapshot;
+    private CancellationTokenSource? _localAssistantCancellation;
+    private bool _isReadingPerformance;
+    private bool _isCheckingLocalAssistant;
+    private bool _isClosing;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        var dataDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AegisSeeker");
+        _databasePath = Path.Combine(dataDirectory, "inventory.db");
+        _settingsStore = new AegisSeekerSettingsStore(Path.Combine(dataDirectory, "settings.json"));
+        _settings = LoadSettings();
+        _timelineRepository = new StartupTimelineRepository(_databasePath);
+        _timelineRepository.PruneEventsOlderThan(_settings.TimelineRetentionDays);
+        _timelineService = new StartupTimelineService(
+            new StartupRegistryReader(),
+            _timelineRepository);
+        _performanceReader = new WindowsPerformanceSnapshotReader();
+        _localAssistantClient = new OllamaLocalAssistantClient();
+        _performanceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _performanceTimer.Tick += PerformanceTimer_Tick;
+        Loaded += MainWindow_Loaded;
+        StateChanged += MainWindow_StateChanged;
+        Closed += (_, _) =>
+        {
+            _isClosing = true;
+            _performanceTimer.Stop();
+            _localAssistantCancellation?.Cancel();
+            if (_localAssistantCancellation is null)
+            {
+                _localAssistantClient.Dispose();
+            }
+        };
+
+        LoadSettingsControls();
+        LocalChatHistory.ItemsSource = _localChatMessages;
+        UpdateLocalAssistantControls();
+        RefreshTimeline();
+        StatusText.Text = $"Local database: {_databasePath}";
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        UpdatePerformanceTimer();
+        if (_performanceTimer.IsEnabled)
+        {
+            _ = RefreshPerformanceAsync();
+        }
+    }
+
+    private void MainWindow_StateChanged(object? sender, EventArgs e)
+    {
+        UpdatePerformanceTimer();
+        if (WindowState != WindowState.Minimized)
+        {
+            _ = RefreshPerformanceAsync();
+        }
+    }
+
+    private void PerformanceTimer_Tick(object? sender, EventArgs e) =>
+        _ = RefreshPerformanceAsync();
+
+    private async Task RefreshPerformanceAsync()
+    {
+        if (_isReadingPerformance ||
+            (_settings.PauseMonitoringWhenMinimized && WindowState == WindowState.Minimized))
+        {
+            return;
+        }
+
+        _isReadingPerformance = true;
+        try
+        {
+            var snapshot = await Task.Run(_performanceReader.ReadSnapshot);
+            _latestPerformanceSnapshot = snapshot;
+            UpdatePerformanceView(snapshot);
+            StatusText.Text = $"Read-only monitoring - Local database: {_databasePath}";
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            ShowPerformanceError(exception);
+        }
+        catch (IOException exception)
+        {
+            ShowPerformanceError(exception);
+        }
+        catch (InvalidOperationException exception)
+        {
+            ShowPerformanceError(exception);
+        }
+        catch (Win32Exception exception)
+        {
+            ShowPerformanceError(exception);
+        }
+        finally
+        {
+            _isReadingPerformance = false;
+        }
+    }
+
+    private void UpdatePerformanceView(PerformanceSnapshot snapshot)
+    {
+        if (snapshot.CpuUsagePercent is { } cpuPercent)
+        {
+            CpuValueText.Text = $"{cpuPercent:F0}%";
+            CpuUsageBar.Value = cpuPercent;
+            CpuDetailsText.Text = "Total processor use between samples.";
+        }
+        else
+        {
+            CpuValueText.Text = "--";
+            CpuUsageBar.Value = 0;
+            CpuDetailsText.Text = "Collecting the first CPU sample...";
+        }
+
+        MemoryValueText.Text = $"{snapshot.MemoryUsagePercent:F0}%";
+        MemoryUsageBar.Value = snapshot.MemoryUsagePercent;
+        MemoryDetailsText.Text =
+            $"{FormatBytes(snapshot.MemoryUsedBytes)} used of {FormatBytes(snapshot.MemoryTotalBytes)} physical memory.";
+
+        if (snapshot.SystemDriveFreePercent is { } freePercent)
+        {
+            var usedPercent = Math.Max(0, 100 - freePercent);
+            StorageValueText.Text = $"{usedPercent:F0}% used";
+            StorageUsageBar.Value = usedPercent;
+            StorageDetailsText.Text =
+                $"{snapshot.SystemDrive} - {FormatBytes(snapshot.SystemDriveFreeBytes)} free of {FormatBytes(snapshot.SystemDriveTotalBytes)}.";
+        }
+        else
+        {
+            StorageValueText.Text = "Unavailable";
+            StorageUsageBar.Value = 0;
+            StorageDetailsText.Text = "System drive capacity could not be read.";
+        }
+
+        var findings = _settings.ShowInAppPerformanceAlerts
+            ? PerformanceAdvisor.Analyze(snapshot)
+            : Array.Empty<PerformanceFinding>();
+        GuidanceItems.ItemsSource = findings;
+        GuidanceEmptyText.Text = _settings.ShowInAppPerformanceAlerts
+            ? "No common high-use indicators in this snapshot. Check again during a slowdown; readings can change quickly."
+            : "In-app performance alerts are turned off in Settings. Current readings are still available above.";
+        GuidanceEmptyText.Visibility = findings.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        PerformanceSampleText.Text = $"Updated {snapshot.CapturedAt.ToLocalTime():h:mm:ss tt}";
+    }
+
+    private AegisSeekerSettings LoadSettings()
+    {
+        try
+        {
+            return _settingsStore.Load();
+        }
+        catch (InvalidDataException exception)
+        {
+            SettingsStatusText.Text = $"Could not load preferences; using defaults. {exception.Message}";
+        }
+        catch (IOException exception)
+        {
+            SettingsStatusText.Text = $"Could not load preferences; using defaults. {exception.Message}";
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SettingsStatusText.Text = $"Could not load preferences; using defaults. {exception.Message}";
+        }
+
+        return new AegisSeekerSettings();
+    }
+
+    private void LoadSettingsControls()
+    {
+        SelectComboBoxItem(RetentionDaysComboBox, _settings.TimelineRetentionDays);
+        SelectComboBoxItem(RefreshIntervalComboBox, _settings.PerformanceRefreshIntervalSeconds);
+        PauseWhenMinimizedCheckBox.IsChecked = _settings.PauseMonitoringWhenMinimized;
+        ShowAlertsCheckBox.IsChecked = _settings.ShowInAppPerformanceAlerts;
+        LocalAssistantEnabledCheckBox.IsChecked = _settings.LocalAssistantEnabled;
+        LocalAssistantModelTextBox.Text = _settings.LocalAssistantModel;
+    }
+
+    private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var updatedSettings = new AegisSeekerSettings
+            {
+                TimelineRetentionDays = ReadComboBoxValue(RetentionDaysComboBox),
+                PerformanceRefreshIntervalSeconds = ReadComboBoxValue(RefreshIntervalComboBox),
+                PauseMonitoringWhenMinimized = PauseWhenMinimizedCheckBox.IsChecked == true,
+                ShowInAppPerformanceAlerts = ShowAlertsCheckBox.IsChecked == true,
+                LocalAssistantEnabled = LocalAssistantEnabledCheckBox.IsChecked == true,
+                LocalAssistantModel = LocalAssistantModelTextBox.Text.Trim()
+            };
+            updatedSettings.Validate();
+            _settingsStore.Save(updatedSettings);
+            _settings = updatedSettings;
+            UpdatePerformanceTimer();
+            LocalAssistantStatusText.Text = _settings.LocalAssistantEnabled
+                ? "Local assistant enabled. Check that Ollama and the selected model are running on this PC."
+                : "Local assistant is disabled in Settings. No model requests will be made.";
+            if (_latestPerformanceSnapshot is not null)
+            {
+                UpdatePerformanceView(_latestPerformanceSnapshot);
+            }
+            if (!_settings.LocalAssistantEnabled)
+            {
+                _localAssistantCancellation?.Cancel();
+            }
+            UpdateLocalAssistantControls();
+
+            var deletedEvents = _timelineRepository.PruneEventsOlderThan(_settings.TimelineRetentionDays);
+            RefreshTimeline();
+            SettingsStatusText.Text = deletedEvents == 0
+                ? "Preferences saved on this device."
+                : $"Preferences saved. Removed {deletedEvents} expired timeline event(s).";
+        }
+        catch (ArgumentException exception)
+        {
+            SettingsStatusText.Text = $"Preferences not saved: {exception.Message}";
+        }
+        catch (IOException exception)
+        {
+            SettingsStatusText.Text = $"Could not save preferences: {exception.Message}";
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SettingsStatusText.Text = $"Could not save preferences: {exception.Message}";
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException exception)
+        {
+            SettingsStatusText.Text = $"Preferences were saved, but timeline retention could not be applied: {exception.Message}";
+        }
+    }
+
+    private async void CheckLocalAssistantButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_settings.LocalAssistantEnabled || _isCheckingLocalAssistant || _localAssistantCancellation is not null)
+        {
+            return;
+        }
+
+        _isCheckingLocalAssistant = true;
+        var cancellation = new CancellationTokenSource();
+        _localAssistantCancellation = cancellation;
+        UpdateLocalAssistantControls();
+        LocalAssistantStatusText.Text = "Checking Ollama and the configured model on this PC...";
+        try
+        {
+            var availability = await _localAssistantClient.CheckAvailabilityAsync(
+                _settings.LocalAssistantModel,
+                cancellation.Token);
+            LocalAssistantStatusText.Text = availability.Message;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            LocalAssistantStatusText.Text = "Local model check cancelled.";
+        }
+        catch (ArgumentException exception)
+        {
+            LocalAssistantStatusText.Text = $"Local model setting is invalid: {exception.Message}";
+        }
+        finally
+        {
+            cancellation.Dispose();
+            _localAssistantCancellation = null;
+            _isCheckingLocalAssistant = false;
+            if (_isClosing)
+            {
+                _localAssistantClient.Dispose();
+            }
+            UpdateLocalAssistantControls();
+        }
+    }
+
+    private async void AskLocalAssistantButton_Click(object sender, RoutedEventArgs e)
+    {
+        var question = LocalAssistantQuestionTextBox.Text.Trim();
+        if (!_settings.LocalAssistantEnabled)
+        {
+            LocalAssistantStatusText.Text = "Local chat is disabled in Settings.";
+            return;
+        }
+
+        if (_isCheckingLocalAssistant || _localAssistantCancellation is not null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(question))
+        {
+            LocalAssistantStatusText.Text = "Enter a question first.";
+            return;
+        }
+
+        if (!string.Equals(
+                LocalAssistantModelTextBox.Text.Trim(),
+                _settings.LocalAssistantModel,
+                StringComparison.Ordinal))
+        {
+            LocalAssistantStatusText.Text = "Save the model name in Settings before asking.";
+            return;
+        }
+
+        IReadOnlyList<TimelineEvent> recentEvents;
+        try
+        {
+            recentEvents = _timelineRepository.GetRecentEvents(10);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException exception)
+        {
+            LocalAssistantStatusText.Text = $"Could not read the local timeline: {exception.Message}";
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _localAssistantCancellation = cancellation;
+        _localChatMessages.Add(new LocalChatMessage("You", question));
+        LocalAssistantQuestionTextBox.Clear();
+        LocalAssistantStatusText.Text = "Generating a reply with the local model...";
+        UpdateLocalAssistantControls();
+        ScrollChatToEnd();
+
+        try
+        {
+            var reply = await _localAssistantClient.AskAsync(
+                _settings.LocalAssistantModel,
+                question,
+                _latestPerformanceSnapshot,
+                recentEvents,
+                _localAssistantConversation,
+                cancellation.Token);
+
+            LocalAssistantStatusText.Text = reply.Message;
+            if (reply.Succeeded && reply.Answer is not null)
+            {
+                _localChatMessages.Add(new LocalChatMessage("Aegis Seeker", reply.Answer));
+                _localAssistantConversation.Add(new LocalAssistantTurn("user", question));
+                _localAssistantConversation.Add(new LocalAssistantTurn("assistant", reply.Answer));
+                if (_localAssistantConversation.Count > 8)
+                {
+                    _localAssistantConversation.RemoveRange(
+                        0,
+                        _localAssistantConversation.Count - 8);
+                }
+            }
+            else
+            {
+                _localChatMessages.Add(new LocalChatMessage("Aegis Seeker", reply.Message));
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            LocalAssistantStatusText.Text = "Local model request cancelled.";
+            _localChatMessages.Add(new LocalChatMessage("Aegis Seeker", "Request cancelled."));
+        }
+        catch (ArgumentException exception)
+        {
+            LocalAssistantStatusText.Text = $"Could not prepare the local request: {exception.Message}";
+        }
+        finally
+        {
+            cancellation.Dispose();
+            _localAssistantCancellation = null;
+            if (_isClosing)
+            {
+                _localAssistantClient.Dispose();
+            }
+            UpdateLocalAssistantControls();
+            ScrollChatToEnd();
+        }
+    }
+
+    private void CancelLocalAssistantButton_Click(object sender, RoutedEventArgs e) =>
+        _localAssistantCancellation?.Cancel();
+
+    private void ClearLocalChatButton_Click(object sender, RoutedEventArgs e)
+    {
+        _localChatMessages.Clear();
+        _localAssistantConversation.Clear();
+        LocalAssistantStatusText.Text = _settings.LocalAssistantEnabled
+            ? "Conversation cleared from this app session."
+            : "Local chat is disabled in Settings.";
+    }
+
+    private void UpdateLocalAssistantControls()
+    {
+        var isBusy = _isCheckingLocalAssistant || _localAssistantCancellation is not null;
+        CheckLocalAssistantButton.IsEnabled = _settings.LocalAssistantEnabled && !isBusy;
+        AskLocalAssistantButton.IsEnabled = _settings.LocalAssistantEnabled && !isBusy;
+        CancelLocalAssistantButton.IsEnabled = _localAssistantCancellation is not null;
+        ClearLocalChatButton.IsEnabled = !isBusy;
+        LocalAssistantQuestionTextBox.IsEnabled = _settings.LocalAssistantEnabled && !isBusy;
+        if (!_settings.LocalAssistantEnabled)
+        {
+            LocalAssistantStatusText.Text = "Local assistant is disabled in Settings. No model requests will be made.";
+        }
+    }
+
+    private void ScrollChatToEnd() =>
+        LocalChatScrollViewer.ScrollToEnd();
+
+    private void UpdatePerformanceTimer()
+    {
+        _performanceTimer.Stop();
+        _performanceTimer.Interval = TimeSpan.FromSeconds(_settings.PerformanceRefreshIntervalSeconds);
+
+        if (IsLoaded &&
+            !(_settings.PauseMonitoringWhenMinimized && WindowState == WindowState.Minimized))
+        {
+            _performanceTimer.Start();
+        }
+    }
+
+    private static void SelectComboBoxItem(System.Windows.Controls.ComboBox comboBox, int value)
+    {
+        comboBox.SelectedItem = comboBox.Items
+            .OfType<System.Windows.Controls.ComboBoxItem>()
+            .FirstOrDefault(item => string.Equals(
+                item.Tag?.ToString(),
+                value.ToString(CultureInfo.InvariantCulture),
+                StringComparison.Ordinal));
+    }
+
+    private static int ReadComboBoxValue(System.Windows.Controls.ComboBox comboBox)
+    {
+        if (comboBox.SelectedItem is not System.Windows.Controls.ComboBoxItem selectedItem ||
+            !int.TryParse(selectedItem.Tag?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+        {
+            throw new ArgumentException("Select a value from each settings list.");
+        }
+
+        return value;
+    }
+
+    private void ShowPerformanceError(Exception exception)
+    {
+        PerformanceSampleText.Text = "Live readings unavailable";
+        StatusText.Text = $"Performance sample failed: {exception.Message}";
+    }
+
+    private static string FormatBytes(ulong bytes)
+    {
+        var value = (double)bytes;
+        var unit = 0;
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return $"{value:F1} {units[unit]}";
+    }
+
+    private void CaptureButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var recordedEvents = _timelineService.CaptureStartupInventory();
+            _timelineRepository.PruneEventsOlderThan(_settings.TimelineRetentionDays);
+            RefreshTimeline();
+            StatusText.Text = recordedEvents[0].ChangeType switch
+            {
+                "Baseline" => "Initial inventory saved. Future captures will show observed changes.",
+                "No changes" => recordedEvents[0].Details,
+                _ => $"Recorded {recordedEvents.Count} startup inventory change(s)."
+            };
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            ShowCaptureError(exception);
+        }
+        catch (IOException exception)
+        {
+            ShowCaptureError(exception);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException exception)
+        {
+            ShowCaptureError(exception);
+        }
+        catch (System.Security.SecurityException exception)
+        {
+            ShowCaptureError(exception);
+        }
+        catch (System.ComponentModel.Win32Exception exception)
+        {
+            ShowCaptureError(exception);
+        }
+    }
+
+    private void RefreshTimeline() =>
+        TimelineGrid.ItemsSource = _timelineService.GetRecentEvents();
+
+    private void ShowCaptureError(Exception exception)
+    {
+        StatusText.Text = $"Capture failed: {exception.Message}";
+        MessageBox.Show(this, exception.Message, "Startup inventory failed", MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+}
