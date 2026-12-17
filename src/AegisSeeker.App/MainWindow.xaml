@@ -40,7 +40,7 @@
                                        Foreground="{DynamicResource AegisTextMutedBrush}" VerticalAlignment="Center" />
                             <StackPanel>
                                 <TextBlock Text="At a glance" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                                <TextBlock Text="Live system-wide readings. A short snapshot can point to pressure, but is not a diagnosis."
+                                <TextBlock Text="Live readings from your PC."
                                            Margin="0,4,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
@@ -100,7 +100,7 @@
                                 <TextBlock Text="What may need attention" FontSize="18"
                                            FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
                                 <TextBlock x:Name="GuidanceEmptyText"
-                                           Text="No common high-use indicators in this snapshot. Check again during a slowdown; readings can change quickly."
+                                           Text="No common high-use readings right now."
                                            Margin="0,8,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
                                 <ItemsControl x:Name="GuidanceItems" Margin="0,10,0,0">
                                     <ItemsControl.ItemTemplate>
@@ -113,6 +113,8 @@
                                                                Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
                                                     <TextBlock Text="{Binding ManualGuidance}" Margin="0,5,0,0"
                                                                Foreground="{DynamicResource AegisAccentTextBrush}" TextWrapping="Wrap" />
+                                                    <Button Content="See more" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                            Padding="10,5" Click="PerformanceFindingDetails_Click" />
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>
@@ -131,17 +133,21 @@
                     <StackPanel Margin="0,18,0,12">
                         <TextBlock Text="Alert Hub" FontSize="20" FontWeight="SemiBold"
                                    Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                        <TextBlock Text="A concise, read-only view of observations from your latest local performance and security snapshots."
+                        <TextBlock Text="Recent observations from your PC."
                                    Margin="0,4,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
                         <Border Margin="0,14,0,14" Padding="12" Background="{DynamicResource AegisCautionSurfaceBrush}"
                                 BorderBrush="{DynamicResource AegisCautionBrush}" BorderThickness="1" CornerRadius="5">
-                            <TextBlock Foreground="{DynamicResource AegisCautionBrush}" TextWrapping="Wrap">
-                                <Run FontWeight="SemiBold" Text="Context, not a verdict. " />
-                                <Run Text="Aegis Seeker complements antivirus and firewall tools; it does not inspect network content, make system changes, or prove a device is safe." />
-                            </TextBlock>
+                            <StackPanel>
+                                <TextBlock Foreground="{DynamicResource AegisCautionBrush}" TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold" Text="These are clues, not a diagnosis. " />
+                                    <Run Text="Use antivirus and firewall tools alongside Aegis Seeker." />
+                                </TextBlock>
+                                <Button Content="See more" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                        Padding="10,5" Click="SecurityLimitsDetails_Click" />
+                            </StackPanel>
                         </Border>
                         <TextBlock x:Name="AlertHubEmptyText"
-                                   Text="No current observations. Performance observations appear after a reading; security observations appear after you refresh the security overview."
+                                   Text="No observations yet. Refresh Security to add a security snapshot."
                                    Margin="0,0,0,12" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
                         <ItemsControl x:Name="AlertHubItems">
                             <ItemsControl.ItemTemplate>
@@ -160,18 +166,8 @@
                                                        Foreground="{DynamicResource AegisAccentTextBrush}" />
                                             <TextBlock Text="{Binding Observation}" Margin="0,10,0,0"
                                                        Foreground="{DynamicResource AegisTextPrimaryBrush}" TextWrapping="Wrap" />
-                                            <TextBlock Text="What it may mean" Margin="0,7,0,0" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource AegisTextSecondaryBrush}" />
-                                            <TextBlock Text="{Binding WhatItMayMean}" Margin="0,2,0,0"
-                                                       Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
-                                            <TextBlock Text="Limits" Margin="0,6,0,0" FontWeight="SemiBold" FontSize="12"
-                                                       Foreground="{DynamicResource AegisTextMutedBrush}" />
-                                            <TextBlock Text="{Binding Limitations}" Margin="0,2,0,0" FontSize="12"
-                                                       Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
-                                            <TextBlock Text="Suggested next step" Margin="0,7,0,0" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource AegisTextSecondaryBrush}" />
-                                            <TextBlock Text="{Binding SuggestedNextStep}" Margin="0,2,0,0"
-                                                       Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
+                                            <Button Content="See more" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                    Padding="10,5" Click="AlertDetails_Click" />
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -185,15 +181,19 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,18,0,12">
                         <TextBlock Text="Security overview" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                        <TextBlock Text="A read-only snapshot of selected Windows security settings, startup changes, and IPv4 network endpoints."
+                        <TextBlock Text="A quick look at selected Windows security settings and network connections."
                                    Margin="0,4,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
 
                         <Border Margin="0,14,0,14" Padding="14" Background="{DynamicResource AegisCautionSurfaceBrush}"
                                 BorderBrush="{DynamicResource AegisCautionBrush}" BorderThickness="1" CornerRadius="5">
-                            <TextBlock Foreground="{DynamicResource AegisCautionBrush}" TextWrapping="Wrap">
-                                <Run FontWeight="SemiBold" Text="Aegis Seeker complements, not replaces, antivirus and firewall tools. " />
-                                <Run Text="This limited snapshot cannot prove a device is safe or detect every threat. Unknown or unavailable status is not proof protection is off. Network content is never inspected." />
-                            </TextBlock>
+                            <StackPanel>
+                                <TextBlock Foreground="{DynamicResource AegisCautionBrush}" TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold" Text="Aegis Seeker works alongside antivirus and firewall tools. " />
+                                    <Run Text="It checks settings and connection details, not network content." />
+                                </TextBlock>
+                                <Button Content="See more" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                        Padding="10,5" Click="SecurityLimitsDetails_Click" />
+                            </StackPanel>
                         </Border>
 
                         <WrapPanel Margin="0,0,0,14">
@@ -212,7 +212,7 @@
 
                         <TextBlock Text="Protection settings reported by Windows" FontSize="17"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                        <TextBlock Text="Windows Defender and Windows Firewall profile information is read locally. A configured setting does not guarantee effective protection."
+                        <TextBlock Text="Windows-reported status; not a full protection check."
                                    Margin="0,4,0,10" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
                         <ItemsControl x:Name="SecurityPostureItems" Margin="0,0,0,14">
                             <ItemsControl.ItemsPanel>
@@ -233,8 +233,9 @@
                                                        Style="{StaticResource AegisSecurityStateStyle}" />
                                             <TextBlock Text="{Binding Evidence}" Margin="0,4,0,0"
                                                        Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding Explanation}" Margin="0,6,0,0" FontSize="12"
-                                                       Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
+                                            <Button Content="See more" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                    Padding="10,5" Tag="{Binding}"
+                                                    Click="SecurityPostureDetails_Click" />
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -244,8 +245,10 @@
                         <TextBlock Text="Process-associated network endpoints" FontSize="17"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
                         <TextBlock x:Name="ConnectionCollectionNote"
-                                   Text="Refresh the security overview to capture a local IPv4 TCP/UDP endpoint snapshot."
+                                   Text="Refresh the overview to see current IPv4 connection details."
                                    Margin="0,4,0,10" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <Button Content="See more" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                Padding="10,5" Click="ConnectionDetails_Click" />
                         <DataGrid x:Name="ConnectionsGrid" AutoGenerateColumns="False" IsReadOnly="True"
                                   CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                                   GridLinesVisibility="Horizontal" Background="{DynamicResource AegisSurfaceBrush}"
@@ -267,8 +270,10 @@
 
                         <TextBlock Text="Startup change timeline" Margin="0,18,0,4" FontSize="17"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                        <TextBlock Text="Compares Run and RunOnce startup registry entries when you request a capture. It does not inspect every startup mechanism."
-                                   Margin="0,0,0,10" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="Tracks changes in selected startup entries."
+                                   Margin="0,0,0,4" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <Button Content="See more" HorizontalAlignment="Left" Margin="0,0,0,10"
+                                Padding="10,5" Click="StartupTimelineDetails_Click" />
                         <DataGrid x:Name="TimelineGrid" AutoGenerateColumns="False"
                                   IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
                                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
@@ -300,10 +305,10 @@
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,14">
                         <TextBlock Text="Ask about your PC" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                        <TextBlock Text="Answers are generated by Ollama on this computer and grounded in your latest local performance readings, security snapshot, and startup timeline."
+                        <TextBlock Text="Ask questions about your latest local readings and startup changes."
                                    Margin="0,4,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
-                        <TextBlock Text="AI replies can be inaccurate. Verify advice before acting; the assistant cannot change your PC."
-                                   Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
+                        <Button Content="See more" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                Padding="10,5" Click="AssistantDetails_Click" />
                     </StackPanel>
 
                     <Border Grid.Row="1" Margin="0,0,0,12" Padding="12"
@@ -391,7 +396,7 @@
                                     <ComboBoxItem Content="90 days" Tag="90" />
                                     <ComboBoxItem Content="365 days" Tag="365" />
                                 </ComboBox>
-                                <TextBlock Text="Older timeline entries are removed from Aegis Seeker's local database when the app starts or preferences are saved. Current inventory is retained."
+                                <TextBlock Text="Older timeline entries are cleared when the app starts or you save preferences."
                                            Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
@@ -416,12 +421,12 @@
                                 <CheckBox x:Name="LaunchOnStartupCheckBox"
                                           Content="Launch Aegis Seeker when I sign in"
                                           Margin="0,14,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" />
-                                <TextBlock Text="Off by default. When you select this and save, the app adds only its own entry to your current-user startup list. No elevation is used."
+                                <TextBlock Text="Off by default. Adds Aegis Seeker to your sign-in startup list when you save."
                                            Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                                 <CheckBox x:Name="MinimizeToTrayCheckBox"
                                           Content="Minimize to the notification area"
                                           Margin="0,14,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" />
-                                <TextBlock Text="Off by default. Minimizing hides the window in the tray; choosing Close (X) exits Aegis Seeker and does not keep it running."
+                                <TextBlock Text="Off by default. Minimize hides the window in the tray; Close exits the app."
                                            Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
@@ -448,13 +453,13 @@
                                 <CheckBox x:Name="LocalAssistantEnabledCheckBox"
                                           Content="Allow chat requests to the local model"
                                           Margin="0,14,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" />
-                                <TextBlock Text="The app connects only to Ollama on this computer (127.0.0.1). Chat context is not sent to a cloud service."
+                                <TextBlock Text="Chat runs through Ollama on this PC. Your chat context stays here."
                                            Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                                 <TextBlock Text="Ollama model name"
                                            Margin="0,14,0,6" Foreground="{DynamicResource AegisTextSecondaryBrush}" />
                                 <TextBox x:Name="LocalAssistantModelTextBox" Width="260"
                                          HorizontalAlignment="Left" />
-                                <TextBlock Text="The model runs on your PC and may use CPU, memory, or GPU while generating a reply. Disable chat here to stop Aegis Seeker requests."
+                                <TextBlock Text="The model may use CPU, memory, or GPU. Turning chat off stops app requests."
                                            Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
@@ -472,7 +477,7 @@
                             <StackPanel>
                                 <TextBlock Text="Clear Aegis Seeker data" FontSize="16" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                                <TextBlock Text="Removes saved startup inventory and timeline records, resets Aegis Seeker preferences, clears the current in-memory chat and security snapshot, and removes only Aegis Seeker's current-user startup entry. The database file remains for reuse; unrelated files and registry values are untouched."
+                                <TextBlock Text="Clears saved Aegis Seeker data and resets its preferences. Review the exact scope before confirming."
                                            Margin="0,6,0,10" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
                                 <Button x:Name="ClearApplicationDataButton" Content="Clear app data..."
                                         HorizontalAlignment="Left" Padding="14,8"

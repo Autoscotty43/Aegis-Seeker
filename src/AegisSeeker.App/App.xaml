@@ -25,6 +25,11 @@
         <SolidColorBrush x:Key="AegisOnAccentBrush" Color="#FFFFFF" />
         <SolidColorBrush x:Key="AegisHoverOverlayBrush" Color="#1268C1" />
         <SolidColorBrush x:Key="AegisSuccessTextBrush" Color="#76D1DC" />
+        <SolidColorBrush x:Key="AegisComboTextBrush" Color="#004FA3" />
+        <SolidColorBrush x:Key="AegisComboSurfaceBrush" Color="#F0F3F4" />
+        <SolidColorBrush x:Key="AegisComboSelectedSurfaceBrush" Color="#DDEBF3" />
+        <SolidColorBrush x:Key="AegisComboSelectedTextBrush" Color="#004FA3" />
+        <SolidColorBrush x:Key="AegisComboDisabledTextBrush" Color="#004FA3" />
 
         <Style TargetType="{x:Type TabItem}">
             <Setter Property="Padding" Value="14,10" />
@@ -176,24 +181,38 @@
         </Style>
 
         <Style TargetType="{x:Type ComboBox}">
-            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
-            <Setter Property="Background" Value="{DynamicResource AegisSurfaceSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisComboTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisComboSurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderBrush}" />
             <Setter Property="Padding" Value="8,6" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AegisFocusBrush}" />
+                    <Setter Property="BorderThickness" Value="2" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource AegisComboDisabledTextBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderSubtleBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style TargetType="{x:Type ComboBoxItem}">
-            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
-            <Setter Property="Background" Value="{DynamicResource AegisSurfaceSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisComboTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisComboSurfaceBrush}" />
             <Setter Property="Padding" Value="8,6" />
             <Style.Triggers>
                 <Trigger Property="IsHighlighted" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AegisPrimaryBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource AegisOnPrimaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AegisComboSelectedSurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisComboSelectedTextBrush}" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AegisSelectedBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource AegisOnPrimaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AegisComboSelectedSurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisComboSelectedTextBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource AegisComboDisabledTextBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>

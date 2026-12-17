@@ -132,6 +132,75 @@ public partial class MainWindow : Window
             });
     }
 
+    private void AlertDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { DataContext: AegisAlert alert })
+        {
+            return;
+        }
+
+        DetailsDialog.Show(
+            this,
+            alert.Title,
+            $"Source: {alert.Source}\nObserved: {alert.ObservedAt.ToLocalTime():f}\n\nWhat was observed\n{alert.Observation}\n\nWhy it may matter\n{alert.WhatItMayMean}\n\nWhat this does not tell us\n{alert.Limitations}\n\nA safe next step\n{alert.SuggestedNextStep}");
+    }
+
+    private void PerformanceFindingDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { DataContext: PerformanceFinding finding })
+        {
+            return;
+        }
+
+        DetailsDialog.Show(
+            this,
+            finding.Headline,
+            $"What was observed\n{finding.Observation}\n\nWhy it may matter\nThis reading can be one factor in a slowdown, especially if it stays high while you notice a problem.\n\nWhat this does not tell us\nA short system-wide sample cannot identify the cause or which app is responsible.\n\nA safe next step\n{finding.ManualGuidance}");
+    }
+
+    private void SecurityPostureDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: SecurityPostureItem item })
+        {
+            return;
+        }
+
+        var nextStep = item.State switch
+        {
+            SecurityPostureState.Unknown => "Check the relevant Windows Security page or your security app. An unavailable reading does not mean protection is off.",
+            SecurityPostureState.Disabled => "Check the relevant Windows Security page or your security app to confirm this matches your setup. Aegis Seeker will not change it.",
+            _ => "Keep using your usual security tools; this check is only one part of the picture."
+        };
+        DetailsDialog.Show(
+            this,
+            item.Name,
+            $"Source: Windows security settings\n\nWhat was observed\n{item.Evidence}\n\nWhy it may matter\n{item.Explanation}\n\nWhat this does not tell us\nThis selected check does not show whether every protection feature is active or whether the PC is safe.\n\nA safe next step\n{nextStep}");
+    }
+
+    private void SecurityLimitsDetails_Click(object sender, RoutedEventArgs e) =>
+        DetailsDialog.Show(
+            this,
+            "What this security snapshot covers",
+            "Aegis Seeker complements antivirus and firewall tools; it does not replace them.\n\nIt reads selected Windows-reported security settings and, when requested, a point-in-time IPv4 connection table. It records endpoint and process metadata only, never network traffic contents.\n\nAn unavailable status does not mean protection is off. A familiar or unfamiliar process or endpoint alone cannot show whether activity is harmful. This snapshot cannot prove a device is safe or catch every threat.\n\nIf a setting is unclear, check Windows Security or the security product you use. Aegis Seeker does not change Windows settings.");
+
+    private void ConnectionDetails_Click(object sender, RoutedEventArgs e) =>
+        DetailsDialog.Show(
+            this,
+            "About connection details",
+            "This view shows a point-in-time list of IPv4 TCP/UDP endpoints and associated process IDs. It does not record network traffic or show what data was sent.\n\nA listening port does not prove a remote computer connected. Established TCP direction may be unclear, and UDP does not provide a remote endpoint in this snapshot. Short-lived connections may be missed.\n\nAn unfamiliar process or address is not proof of harmful activity. If something concerns you, check its publisher and look it up using a trusted source.");
+
+    private void StartupTimelineDetails_Click(object sender, RoutedEventArgs e) =>
+        DetailsDialog.Show(
+            this,
+            "About startup changes",
+            "When you capture an inventory, Aegis Seeker compares selected Run and RunOnce registry entries with the previous capture and notes changes.\n\nThis is not a complete list of everything that can start with Windows. A newly seen entry is an observation, not proof that it is unsafe.\n\nIf you do not recognize an entry, check its publisher and file location before taking action. Aegis Seeker does not remove or disable startup items.");
+
+    private void AssistantDetails_Click(object sender, RoutedEventArgs e) =>
+        DetailsDialog.Show(
+            this,
+            "About the local assistant",
+            "The assistant uses Ollama on this computer and can refer to the latest readings, security snapshot, and startup history available to Aegis Seeker. Requests are not sent to a cloud model.\n\nAI answers can be incomplete or wrong. Verify important advice with a trusted source, and do not treat an unfamiliar process as malicious based on a chat reply. The assistant cannot change your PC.");
+
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         UpdatePerformanceTimer();

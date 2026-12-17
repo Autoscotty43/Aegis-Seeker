@@ -13,15 +13,47 @@ public sealed class AegisThemePaletteTests
         Assert.Equal("#1D0326", dark["AegisBackgroundBrush"]);
         Assert.Equal("#210033", dark["AegisSurfaceBrush"]);
         Assert.Equal("#004FA3", dark["AegisPrimaryBrush"]);
+        Assert.Equal("#004FA3", dark["AegisComboTextBrush"]);
+        Assert.Equal("#004FA3", dark["AegisComboSelectedTextBrush"]);
+        Assert.Equal("#004FA3", dark["AegisComboDisabledTextBrush"]);
+        Assert.True(GetContrastRatio(
+            dark["AegisComboTextBrush"],
+            dark["AegisComboSurfaceBrush"]) >= 4.5);
+        Assert.True(GetContrastRatio(
+            dark["AegisComboDisabledTextBrush"],
+            dark["AegisComboSurfaceBrush"]) >= 4.5);
+        Assert.True(GetContrastRatio(
+            dark["AegisComboSelectedTextBrush"],
+            dark["AegisComboSelectedSurfaceBrush"]) >= 4.5);
         Assert.Equal("#E8E8E8", light["AegisBackgroundBrush"]);
         Assert.Equal("#7EAFCD", light["AegisPrimaryBrush"]);
         Assert.Equal("#455E6E", light["AegisAccentBrush"]);
+        Assert.Equal("#13242D", light["AegisComboSelectedTextBrush"]);
     }
 
     [Fact]
     public void GetColors_RejectsUnknownThemeNames()
     {
         Assert.Throws<ArgumentException>(() => AegisThemePalette.GetColors("System"));
+    }
+
+    private static double GetContrastRatio(string foreground, string background)
+    {
+        static double Luminance(string color)
+        {
+            var channels = Enumerable.Range(0, 3)
+                .Select(index => Convert.ToInt32(color.Substring(1 + index * 2, 2), 16) / 255d)
+                .Select(channel => channel <= 0.04045
+                    ? channel / 12.92
+                    : Math.Pow((channel + 0.055) / 1.055, 2.4))
+                .ToArray();
+            return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+        }
+
+        var foregroundLuminance = Luminance(foreground);
+        var backgroundLuminance = Luminance(background);
+        return (Math.Max(foregroundLuminance, backgroundLuminance) + 0.05) /
+               (Math.Min(foregroundLuminance, backgroundLuminance) + 0.05);
     }
 
     [Theory]

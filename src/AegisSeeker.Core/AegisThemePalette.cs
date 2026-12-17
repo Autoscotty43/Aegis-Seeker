@@ -24,7 +24,12 @@ public static class AegisThemePalette
         ["AegisOnPrimaryBrush"] = "#FFFFFF",
         ["AegisOnAccentBrush"] = "#FFFFFF",
         ["AegisHoverOverlayBrush"] = "#1268C1",
-        ["AegisSuccessTextBrush"] = "#76D1DC"
+        ["AegisSuccessTextBrush"] = "#76D1DC",
+        ["AegisComboTextBrush"] = "#004FA3",
+        ["AegisComboSurfaceBrush"] = "#F0F3F4",
+        ["AegisComboSelectedSurfaceBrush"] = "#DDEBF3",
+        ["AegisComboSelectedTextBrush"] = "#004FA3",
+        ["AegisComboDisabledTextBrush"] = "#004FA3"
     };
 
     private static readonly IReadOnlyDictionary<string, string> Light = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -49,7 +54,12 @@ public static class AegisThemePalette
         ["AegisOnPrimaryBrush"] = "#13242D",
         ["AegisOnAccentBrush"] = "#FFFFFF",
         ["AegisHoverOverlayBrush"] = "#FFFFFF",
-        ["AegisSuccessTextBrush"] = "#156044"
+        ["AegisSuccessTextBrush"] = "#156044",
+        ["AegisComboTextBrush"] = "#1A2930",
+        ["AegisComboSurfaceBrush"] = "#F0F3F4",
+        ["AegisComboSelectedSurfaceBrush"] = "#7EAFCD",
+        ["AegisComboSelectedTextBrush"] = "#13242D",
+        ["AegisComboDisabledTextBrush"] = "#455E6E"
     };
 
     public static IReadOnlyDictionary<string, string> GetColors(string theme) =>
