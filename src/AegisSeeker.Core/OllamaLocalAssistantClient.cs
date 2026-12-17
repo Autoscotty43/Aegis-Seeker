@@ -85,10 +85,11 @@ public sealed class OllamaLocalAssistantClient : IDisposable
         PerformanceSnapshot? performance,
         IEnumerable<TimelineEvent> recentEvents,
         IReadOnlyList<LocalAssistantTurn>? previousTurns = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        SecurityInventorySnapshot? security = null)
     {
         ValidateModel(model);
-        var userMessage = LocalAssistantContext.BuildUserMessage(question, performance, recentEvents);
+        var userMessage = LocalAssistantContext.BuildUserMessage(question, performance, recentEvents, security);
         var availability = await CheckAvailabilityAsync(model, cancellationToken);
         if (!availability.IsReady)
         {

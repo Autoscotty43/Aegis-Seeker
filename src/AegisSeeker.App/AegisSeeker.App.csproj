@@ -4,6 +4,10 @@
     <ProjectReference Include="..\AegisSeeker.Core\AegisSeeker.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets\aegis-seeker-logo.png" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

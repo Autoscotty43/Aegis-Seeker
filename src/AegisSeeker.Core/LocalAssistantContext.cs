@@ -11,7 +11,8 @@ public static class LocalAssistantContext
     public static string BuildUserMessage(
         string question,
         PerformanceSnapshot? performance,
-        IEnumerable<TimelineEvent> recentEvents)
+        IEnumerable<TimelineEvent> recentEvents,
+        SecurityInventorySnapshot? security = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
         ArgumentNullException.ThrowIfNull(recentEvents);
@@ -55,6 +56,48 @@ public static class LocalAssistantContext
                 .Append(LimitText(item.Location, 160))
                 .Append(" | ")
                 .AppendLine(LimitText(item.Details, MaximumEventTextLength));
+        }
+
+        if (security is null)
+        {
+            builder.AppendLine("- Security inventory: not captured.");
+        }
+        else
+        {
+            builder.AppendLine(
+                $"- Security inventory capture time (UTC): {security.CapturedAt.ToUniversalTime():O}");
+            foreach (var item in security.Posture.Take(10))
+            {
+                builder.Append("- Security setting: ")
+                    .Append(LimitText(item.Name, 100))
+                    .Append(" | ")
+                    .Append(item.State)
+                    .Append(" | ")
+                    .AppendLine(LimitText(item.Evidence, 180));
+            }
+
+            var connections = security.Connections.Take(8).ToArray();
+            builder.AppendLine($"- Process-associated IPv4 endpoint samples: {connections.Length}.");
+            foreach (var connection in connections)
+            {
+                builder.Append("- ")
+                    .Append(connection.Protocol)
+                    .Append(" | ")
+                    .Append(LimitText(connection.ProcessName, 100))
+                    .Append(" PID ")
+                    .Append(connection.ProcessId)
+                    .Append(" | ")
+                    .Append(connection.Direction)
+                    .Append(" | ")
+                    .Append(LimitText(connection.LocalEndpoint, 100))
+                    .Append(" -> ")
+                    .Append(LimitText(connection.RemoteEndpoint, 120))
+                    .Append(" | ")
+                    .AppendLine(LimitText(connection.State, 40));
+            }
+
+            builder.AppendLine($"- Connection snapshot limits: {LimitText(security.ConnectionCollectionNote, 240)}");
+            builder.AppendLine("- Security inventory is partial status evidence, not proof of safety or malicious activity.");
         }
 
         builder.AppendLine();

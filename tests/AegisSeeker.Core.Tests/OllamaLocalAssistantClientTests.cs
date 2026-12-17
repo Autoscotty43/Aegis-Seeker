@@ -58,6 +58,7 @@ public sealed class OllamaLocalAssistantClientTests
         Assert.Contains("new-agent.exe", requests[1].Body);
         Assert.Contains("What did the last scan notice?", requests[1].Body);
         Assert.Contains("Never call a process", requests[1].Body);
+        Assert.DoesNotContain("https://", requests[1].Body, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

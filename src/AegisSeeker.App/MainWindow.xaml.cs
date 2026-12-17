@@ -2,7 +2,11 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Management;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using AegisSeeker.Core;
 
@@ -21,6 +25,7 @@ public partial class MainWindow : Window
     private readonly List<LocalAssistantTurn> _localAssistantConversation = [];
     private AegisSeekerSettings _settings;
     private PerformanceSnapshot? _latestPerformanceSnapshot;
+    private SecurityInventorySnapshot? _latestSecuritySnapshot;
     private CancellationTokenSource? _localAssistantCancellation;
     private bool _isReadingPerformance;
     private bool _isCheckingLocalAssistant;
@@ -60,9 +65,47 @@ public partial class MainWindow : Window
 
         LoadSettingsControls();
         LocalChatHistory.ItemsSource = _localChatMessages;
+        ConnectionsGrid.ItemsSource = Array.Empty<ProcessConnection>();
+        SecurityPostureItems.ItemsSource = Array.Empty<SecurityPostureItem>();
         UpdateLocalAssistantControls();
         RefreshTimeline();
         StatusText.Text = $"Local database: {_databasePath}";
+    }
+
+    private void MainNavigation_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!SystemParameters.ClientAreaAnimation ||
+            !ReferenceEquals(e.OriginalSource, MainNavigation) ||
+            sender is not System.Windows.Controls.TabControl navigation ||
+            navigation.SelectedContent is not UIElement page)
+        {
+            return;
+        }
+
+        var transform = new TranslateTransform(0, 7);
+        page.RenderTransform = transform;
+        page.Opacity = 0.88;
+
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var fadeIn = new DoubleAnimation(0.88, 1, TimeSpan.FromMilliseconds(150))
+        {
+            EasingFunction = easing
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            page.BeginAnimation(OpacityProperty, null);
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            page.Opacity = 1;
+            page.RenderTransform = Transform.Identity;
+        };
+
+        page.BeginAnimation(OpacityProperty, fadeIn);
+        transform.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(7, 0, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = easing
+            });
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -354,7 +397,8 @@ public partial class MainWindow : Window
                 _latestPerformanceSnapshot,
                 recentEvents,
                 _localAssistantConversation,
-                cancellation.Token);
+                cancellation.Token,
+                _latestSecuritySnapshot);
 
             LocalAssistantStatusText.Text = reply.Message;
             if (reply.Succeeded && reply.Answer is not null)
@@ -424,6 +468,48 @@ public partial class MainWindow : Window
 
     private void ScrollChatToEnd() =>
         LocalChatScrollViewer.ScrollToEnd();
+
+    private async void RefreshSecurityButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshSecurityButton.IsEnabled = false;
+        RefreshSecurityButton.Content = "Collecting local snapshot...";
+        SecuritySampleText.Text = "Reading selected Windows security settings and IPv4 endpoints locally.";
+        try
+        {
+            var snapshot = await Task.Run(
+                () => new WindowsSecurityInventoryReader().ReadSnapshot());
+            _latestSecuritySnapshot = snapshot;
+            SecurityPostureItems.ItemsSource = snapshot.Posture;
+            ConnectionsGrid.ItemsSource = snapshot.Connections;
+            ConnectionCollectionNote.Text = snapshot.Connections.Count == 0
+                ? $"{snapshot.ConnectionCollectionNote} No IPv4 endpoint rows were returned at capture time; brief connections may not appear."
+                : snapshot.ConnectionCollectionNote;
+            SecuritySampleText.Text =
+                $"Captured {snapshot.CapturedAt.ToLocalTime():h:mm:ss tt}. This is a point-in-time inventory, not continuous monitoring.";
+        }
+        catch (Exception exception) when (
+            exception is UnauthorizedAccessException or
+            IOException or
+            InvalidOperationException or
+            Win32Exception or
+            ManagementException or
+            COMException)
+        {
+            ShowSecurityError(exception);
+        }
+        finally
+        {
+            RefreshSecurityButton.IsEnabled = true;
+            RefreshSecurityButton.Content = "Refresh security overview";
+        }
+    }
+
+    private void ShowSecurityError(Exception exception)
+    {
+        SecuritySampleText.Text = $"Security inventory failed: {exception.Message}";
+        ConnectionCollectionNote.Text =
+            "The previous snapshot is retained in this view; refresh to try again. A failed query is not evidence that the PC is unsafe.";
+    }
 
     private void UpdatePerformanceTimer()
     {
