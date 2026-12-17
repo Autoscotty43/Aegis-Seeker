@@ -4,14 +4,14 @@
              xmlns:local="clr-namespace:AegisSeeker.App"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="AegisBackgroundBrush" Color="#200E04" />
+        <SolidColorBrush x:Key="AegisBackgroundBrush" Color="#000000" />
         <SolidColorBrush x:Key="AegisSurfaceBrush" Color="#210033" />
-        <SolidColorBrush x:Key="AegisSurfaceSubtleBrush" Color="#2A1638" />
-        <SolidColorBrush x:Key="AegisSurfaceRaisedBrush" Color="#341E43" />
+        <SolidColorBrush x:Key="AegisSurfaceSubtleBrush" Color="#2B1439" />
+        <SolidColorBrush x:Key="AegisSurfaceRaisedBrush" Color="#391E48" />
         <SolidColorBrush x:Key="AegisPrimaryBrush" Color="#004FA3" />
         <SolidColorBrush x:Key="AegisPrimaryHoverBrush" Color="#1268C1" />
-        <SolidColorBrush x:Key="AegisAccentBrush" Color="#00515A" />
-        <SolidColorBrush x:Key="AegisAccentTextBrush" Color="#76D1DC" />
+        <SolidColorBrush x:Key="AegisAccentBrush" Color="#00656D" />
+        <SolidColorBrush x:Key="AegisAccentTextBrush" Color="#7CDCE3" />
         <SolidColorBrush x:Key="AegisCautionBrush" Color="#FFD27A" />
         <SolidColorBrush x:Key="AegisCautionSurfaceBrush" Color="#35240E" />
         <SolidColorBrush x:Key="AegisTextPrimaryBrush" Color="#FFF8FF" />
@@ -21,13 +21,17 @@
         <SolidColorBrush x:Key="AegisBorderSubtleBrush" Color="#46334F" />
         <SolidColorBrush x:Key="AegisFocusBrush" Color="#8AC7FF" />
         <SolidColorBrush x:Key="AegisSelectedBrush" Color="#004FA3" />
+        <SolidColorBrush x:Key="AegisOnPrimaryBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="AegisOnAccentBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="AegisHoverOverlayBrush" Color="#1268C1" />
+        <SolidColorBrush x:Key="AegisSuccessTextBrush" Color="#76D1DC" />
 
         <Style TargetType="{x:Type TabItem}">
             <Setter Property="Padding" Value="14,10" />
             <Setter Property="Margin" Value="0,0,5,0" />
-            <Setter Property="Foreground" Value="{StaticResource AegisTextSecondaryBrush}" />
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderSubtleBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
@@ -51,13 +55,13 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{StaticResource AegisAccentTextBrush}" />
+                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{DynamicResource AegisAccentTextBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="TabSurface" Property="Background" Value="{StaticResource AegisPrimaryBrush}" />
+                                <Setter TargetName="TabSurface" Property="Background" Value="{DynamicResource AegisPrimaryBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{StaticResource AegisFocusBrush}" />
+                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{DynamicResource AegisFocusBrush}" />
                                 <Setter TargetName="TabSurface" Property="BorderThickness" Value="2,2,2,0" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -69,17 +73,17 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AegisSurfaceRaisedBrush}" />
-                    <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
-                    <Setter Property="BorderBrush" Value="{StaticResource AegisAccentBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AegisSurfaceRaisedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AegisAccentBrush}" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AegisPrimaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AegisPrimaryBrush}" />
                     <Setter Property="Foreground" Value="White" />
-                    <Setter Property="BorderBrush" Value="{StaticResource AegisPrimaryHoverBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AegisPrimaryHoverBrush}" />
                 </Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource AegisFocusBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AegisFocusBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -87,9 +91,9 @@
         <Style TargetType="{x:Type Button}">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Padding" Value="12,8" />
-            <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceRaisedBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
@@ -107,7 +111,7 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="5" Padding="{TemplateBinding Padding}">
                             <Grid ClipToBounds="True">
-                                <Border x:Name="HoverOverlay" Background="#1268C1" Opacity="0"
+                                <Border x:Name="HoverOverlay" Background="{DynamicResource AegisHoverOverlayBrush}" Opacity="0"
                                         IsHitTestVisible="False" CornerRadius="4" />
                                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -139,7 +143,7 @@
                                 <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.84" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{StaticResource AegisFocusBrush}" />
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource AegisFocusBrush}" />
                                 <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="2" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -153,16 +157,16 @@
         </Style>
 
         <Style TargetType="{x:Type TextBox}">
-            <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceSubtleBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderBrush}" />
-            <Setter Property="CaretBrush" Value="{StaticResource AegisTextPrimaryBrush}" />
-            <Setter Property="SelectionBrush" Value="{StaticResource AegisPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceSubtleBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource AegisTextPrimaryBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource AegisPrimaryBrush}" />
             <Setter Property="Padding" Value="9,7" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Style.Triggers>
                 <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource AegisFocusBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AegisFocusBrush}" />
                     <Setter Property="BorderThickness" Value="2" />
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
@@ -172,34 +176,34 @@
         </Style>
 
         <Style TargetType="{x:Type ComboBox}">
-            <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceSubtleBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceSubtleBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderBrush}" />
             <Setter Property="Padding" Value="8,6" />
         </Style>
 
         <Style TargetType="{x:Type ComboBoxItem}">
-            <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceSubtleBrush}" />
             <Setter Property="Padding" Value="8,6" />
             <Style.Triggers>
                 <Trigger Property="IsHighlighted" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AegisPrimaryBrush}" />
-                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource AegisPrimaryBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisOnPrimaryBrush}" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AegisSelectedBrush}" />
-                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource AegisSelectedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisOnPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style TargetType="{x:Type CheckBox}">
-            <Setter Property="Foreground" Value="{StaticResource AegisTextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextSecondaryBrush}" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Style.Triggers>
                 <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.56" />
@@ -208,15 +212,15 @@
         </Style>
 
         <Style TargetType="{x:Type ProgressBar}">
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceRaisedBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderSubtleBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderSubtleBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="{StaticResource AegisPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisPrimaryBrush}" />
         </Style>
 
         <Style TargetType="{x:Type ScrollBar}">
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource AegisBorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisBorderBrush}" />
             <Setter Property="Width" Value="12" />
             <Style.Triggers>
                 <Trigger Property="Orientation" Value="Horizontal">
@@ -227,19 +231,19 @@
         </Style>
 
         <Style TargetType="{x:Type ToolTip}">
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceRaisedBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceRaisedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderBrush}" />
             <Setter Property="Padding" Value="8,6" />
         </Style>
 
         <Style TargetType="{x:Type DataGrid}">
-            <Setter Property="Foreground" Value="{StaticResource AegisTextSecondaryBrush}" />
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderBrush}" />
             <Setter Property="GridLinesVisibility" Value="Horizontal" />
-            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource AegisBorderSubtleBrush}" />
-            <Setter Property="VerticalGridLinesBrush" Value="{StaticResource AegisBorderSubtleBrush}" />
+            <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource AegisBorderSubtleBrush}" />
+            <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource AegisBorderSubtleBrush}" />
             <Setter Property="RowHeaderWidth" Value="0" />
             <Setter Property="CanUserResizeRows" Value="False" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -247,57 +251,57 @@
 
         <Style TargetType="{x:Type DataGridColumnHeader}">
             <Setter Property="Padding" Value="10,8" />
-            <Setter Property="Foreground" Value="{StaticResource AegisTextPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextPrimaryBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceRaisedBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AegisBorderSubtleBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AegisBorderSubtleBrush}" />
         </Style>
 
         <Style TargetType="{x:Type DataGridCell}">
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{StaticResource AegisTextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextSecondaryBrush}" />
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AegisPrimaryBrush}" />
-                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource AegisPrimaryBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisOnPrimaryBrush}" />
                 </Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource AegisFocusBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AegisFocusBrush}" />
                     <Setter Property="BorderThickness" Value="1" />
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style TargetType="{x:Type DataGridRow}">
-            <Setter Property="Background" Value="{StaticResource AegisSurfaceBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource AegisTextSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AegisSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextSecondaryBrush}" />
             <Setter Property="MinHeight" Value="34" />
             <Style.Triggers>
                 <Trigger Property="AlternationIndex" Value="1">
-                    <Setter Property="Background" Value="{StaticResource AegisSurfaceSubtleBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AegisSurfaceSubtleBrush}" />
                 </Trigger>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AegisSurfaceRaisedBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AegisSurfaceRaisedBrush}" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AegisPrimaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AegisPrimaryBrush}" />
                     <Setter Property="Foreground" Value="White" />
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="AegisSecurityStateStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{StaticResource AegisTextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AegisTextSecondaryBrush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="Enabled">
-                    <Setter Property="Foreground" Value="{StaticResource AegisAccentTextBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisSuccessTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Disabled">
-                    <Setter Property="Foreground" Value="{StaticResource AegisCautionBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisCautionBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Unknown">
-                    <Setter Property="Foreground" Value="{StaticResource AegisTextMutedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AegisTextMutedBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>

@@ -16,7 +16,15 @@ public sealed record AegisSeekerSettings
 
     public bool ShowInAppPerformanceAlerts { get; init; } = true;
 
+    public bool ShowInAppSecurityAlerts { get; init; } = true;
+
     public bool PauseMonitoringWhenMinimized { get; init; } = true;
+
+    public bool LaunchOnStartup { get; init; }
+
+    public bool MinimizeToTray { get; init; }
+
+    public string Theme { get; init; } = "Dark";
 
     public bool LocalAssistantEnabled { get; init; } = true;
 
@@ -24,6 +32,11 @@ public sealed record AegisSeekerSettings
 
     public void Validate()
     {
+        if (Theme is not ("Dark" or "Light"))
+        {
+            throw new ArgumentException("Choose the Dark or Light theme.", nameof(Theme));
+        }
+
         if (!SupportedRefreshIntervals.Contains(PerformanceRefreshIntervalSeconds))
         {
             throw new ArgumentOutOfRangeException(

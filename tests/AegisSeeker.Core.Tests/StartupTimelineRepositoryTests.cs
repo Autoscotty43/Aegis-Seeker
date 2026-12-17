@@ -79,6 +79,27 @@ public sealed class StartupTimelineRepositoryTests
         }
     }
 
+    [Fact]
+    public void ClearAllData_RemovesSavedInventoryAndRestartsTheTimelineBaseline()
+    {
+        var temporaryDirectory = CreateTemporaryDirectory();
+        try
+        {
+            var repository = new StartupTimelineRepository(Path.Combine(temporaryDirectory, "inventory.db"));
+            repository.RecordCapture([new StartupItem("HKCU\\Run", "Agent", "agent.exe")]);
+
+            repository.ClearAllData();
+
+            Assert.Empty(repository.GetRecentEvents());
+            var firstCaptureAfterClear = repository.RecordCapture([]);
+            Assert.Equal("Baseline", Assert.Single(firstCaptureAfterClear).ChangeType);
+        }
+        finally
+        {
+            Directory.Delete(temporaryDirectory, recursive: true);
+        }
+    }
+
     private static string CreateTemporaryDirectory()
     {
         var path = Path.Combine(Path.GetTempPath(), $"aegis-seeker-{Guid.NewGuid():N}");

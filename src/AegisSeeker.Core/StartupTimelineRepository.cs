@@ -68,6 +68,28 @@ public sealed class StartupTimelineRepository
         return command.ExecuteNonQuery();
     }
 
+    public void ClearAllData()
+    {
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            DELETE FROM TimelineEvents;
+            DELETE FROM CurrentStartupItems;
+            UPDATE CaptureMetadata SET HasBaseline = 0 WHERE Id = 1;
+            """;
+        command.ExecuteNonQuery();
+        transaction.Commit();
+
+        using var cleanup = connection.CreateCommand();
+        cleanup.CommandText = """
+            PRAGMA wal_checkpoint(TRUNCATE);
+            VACUUM;
+            """;
+        cleanup.ExecuteNonQuery();
+    }
+
     public IReadOnlyList<TimelineEvent> RecordCapture(
         IEnumerable<StartupItem> currentItems,
         DateTimeOffset? observedAt = null)

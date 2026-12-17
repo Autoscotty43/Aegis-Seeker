@@ -17,7 +17,11 @@ public sealed class AegisSeekerSettingsStoreTests
             Assert.Equal(2, settings.PerformanceRefreshIntervalSeconds);
             Assert.Equal(90, settings.TimelineRetentionDays);
             Assert.True(settings.ShowInAppPerformanceAlerts);
+            Assert.True(settings.ShowInAppSecurityAlerts);
             Assert.True(settings.PauseMonitoringWhenMinimized);
+            Assert.False(settings.LaunchOnStartup);
+            Assert.False(settings.MinimizeToTray);
+            Assert.Equal("Dark", settings.Theme);
             Assert.True(settings.LocalAssistantEnabled);
             Assert.Equal("llama3.2", settings.LocalAssistantModel);
         }
@@ -39,7 +43,11 @@ public sealed class AegisSeekerSettingsStoreTests
                 PerformanceRefreshIntervalSeconds = 10,
                 TimelineRetentionDays = 30,
                 ShowInAppPerformanceAlerts = false,
+                ShowInAppSecurityAlerts = false,
                 PauseMonitoringWhenMinimized = false,
+                LaunchOnStartup = true,
+                MinimizeToTray = true,
+                Theme = "Light",
                 LocalAssistantEnabled = false,
                 LocalAssistantModel = "qwen2.5:3b"
             };
@@ -94,6 +102,22 @@ public sealed class AegisSeekerSettingsStoreTests
 
             Assert.ThrowsAny<ArgumentException>(() => store.Save(settings));
             Assert.False(File.Exists(Path.Combine(directory, "settings.json")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Save_RejectsUnsupportedTheme()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var store = new AegisSeekerSettingsStore(Path.Combine(directory, "settings.json"));
+
+            Assert.Throws<ArgumentException>(() => store.Save(new AegisSeekerSettings { Theme = "System" }));
         }
         finally
         {

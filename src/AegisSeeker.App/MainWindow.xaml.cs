@@ -9,6 +9,9 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using AegisSeeker.Core;
+using Application = System.Windows.Application;
+using Forms = System.Windows.Forms;
+using MessageBox = System.Windows.MessageBox;
 
 namespace AegisSeeker.App;
 
@@ -17,11 +20,15 @@ public partial class MainWindow : Window
     private readonly StartupTimelineService _timelineService;
     private readonly StartupTimelineRepository _timelineRepository;
     private readonly AegisSeekerSettingsStore _settingsStore;
+    private readonly string _settingsPath;
+    private readonly CurrentUserStartupRegistration _startupRegistration = new();
     private readonly IPerformanceSnapshotReader _performanceReader;
     private readonly OllamaLocalAssistantClient _localAssistantClient;
     private readonly DispatcherTimer _performanceTimer;
     private readonly string _databasePath;
     private readonly ObservableCollection<LocalChatMessage> _localChatMessages = [];
+    private Forms.NotifyIcon? _trayIcon;
+    private System.Drawing.Icon? _trayIconAsset;
     private readonly List<LocalAssistantTurn> _localAssistantConversation = [];
     private AegisSeekerSettings _settings;
     private PerformanceSnapshot? _latestPerformanceSnapshot;
@@ -30,6 +37,8 @@ public partial class MainWindow : Window
     private bool _isReadingPerformance;
     private bool _isCheckingLocalAssistant;
     private bool _isClosing;
+    private bool _isHiddenToTray;
+    private long _chatGeneration;
 
     public MainWindow()
     {
@@ -39,8 +48,10 @@ public partial class MainWindow : Window
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "AegisSeeker");
         _databasePath = Path.Combine(dataDirectory, "inventory.db");
-        _settingsStore = new AegisSeekerSettingsStore(Path.Combine(dataDirectory, "settings.json"));
+        _settingsPath = Path.Combine(dataDirectory, "settings.json");
+        _settingsStore = new AegisSeekerSettingsStore(_settingsPath);
         _settings = LoadSettings();
+        AegisThemeManager.Apply(_settings.Theme, Application.Current.Resources);
         _timelineRepository = new StartupTimelineRepository(_databasePath);
         _timelineRepository.PruneEventsOlderThan(_settings.TimelineRetentionDays);
         _timelineService = new StartupTimelineService(
@@ -57,6 +68,15 @@ public partial class MainWindow : Window
             _isClosing = true;
             _performanceTimer.Stop();
             _localAssistantCancellation?.Cancel();
+            if (_trayIcon is not null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.ContextMenuStrip?.Dispose();
+                _trayIcon.Dispose();
+                _trayIcon = null;
+            }
+            _trayIconAsset?.Dispose();
+            _trayIconAsset = null;
             if (_localAssistantCancellation is null)
             {
                 _localAssistantClient.Dispose();
@@ -64,6 +84,7 @@ public partial class MainWindow : Window
         };
 
         LoadSettingsControls();
+        UpdateTrayIcon();
         LocalChatHistory.ItemsSource = _localChatMessages;
         ConnectionsGrid.ItemsSource = Array.Empty<ProcessConnection>();
         SecurityPostureItems.ItemsSource = Array.Empty<SecurityPostureItem>();
@@ -119,6 +140,16 @@ public partial class MainWindow : Window
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
     {
+        if (WindowState == WindowState.Minimized && _settings.MinimizeToTray)
+        {
+            UpdatePerformanceTimer();
+            _trayIcon ??= CreateTrayIcon();
+            _trayIcon.Visible = true;
+            _isHiddenToTray = true;
+            Hide();
+            return;
+        }
+
         UpdatePerformanceTimer();
         if (WindowState != WindowState.Minimized)
         {
@@ -213,6 +244,7 @@ public partial class MainWindow : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
         PerformanceSampleText.Text = $"Updated {snapshot.CapturedAt.ToLocalTime():h:mm:ss tt}";
+        UpdateAlertHub();
     }
 
     private AegisSeekerSettings LoadSettings()
@@ -239,10 +271,14 @@ public partial class MainWindow : Window
 
     private void LoadSettingsControls()
     {
+        SelectComboBoxItem(ThemeComboBox, _settings.Theme);
         SelectComboBoxItem(RetentionDaysComboBox, _settings.TimelineRetentionDays);
         SelectComboBoxItem(RefreshIntervalComboBox, _settings.PerformanceRefreshIntervalSeconds);
         PauseWhenMinimizedCheckBox.IsChecked = _settings.PauseMonitoringWhenMinimized;
+        LaunchOnStartupCheckBox.IsChecked = _settings.LaunchOnStartup;
+        MinimizeToTrayCheckBox.IsChecked = _settings.MinimizeToTray;
         ShowAlertsCheckBox.IsChecked = _settings.ShowInAppPerformanceAlerts;
+        ShowSecurityAlertsCheckBox.IsChecked = _settings.ShowInAppSecurityAlerts;
         LocalAssistantEnabledCheckBox.IsChecked = _settings.LocalAssistantEnabled;
         LocalAssistantModelTextBox.Text = _settings.LocalAssistantModel;
     }
@@ -253,16 +289,41 @@ public partial class MainWindow : Window
         {
             var updatedSettings = new AegisSeekerSettings
             {
+                Theme = ReadComboBoxText(ThemeComboBox),
                 TimelineRetentionDays = ReadComboBoxValue(RetentionDaysComboBox),
                 PerformanceRefreshIntervalSeconds = ReadComboBoxValue(RefreshIntervalComboBox),
                 PauseMonitoringWhenMinimized = PauseWhenMinimizedCheckBox.IsChecked == true,
+                LaunchOnStartup = LaunchOnStartupCheckBox.IsChecked == true,
+                MinimizeToTray = MinimizeToTrayCheckBox.IsChecked == true,
                 ShowInAppPerformanceAlerts = ShowAlertsCheckBox.IsChecked == true,
+                ShowInAppSecurityAlerts = ShowSecurityAlertsCheckBox.IsChecked == true,
                 LocalAssistantEnabled = LocalAssistantEnabledCheckBox.IsChecked == true,
                 LocalAssistantModel = LocalAssistantModelTextBox.Text.Trim()
             };
             updatedSettings.Validate();
-            _settingsStore.Save(updatedSettings);
+            var startupRegistrationChanged = updatedSettings.LaunchOnStartup != _settings.LaunchOnStartup;
+            if (startupRegistrationChanged)
+            {
+                _startupRegistration.SetEnabled(updatedSettings.LaunchOnStartup);
+            }
+
+            try
+            {
+                _settingsStore.Save(updatedSettings);
+            }
+            catch
+            {
+                if (startupRegistrationChanged)
+                {
+                    _startupRegistration.SetEnabled(_settings.LaunchOnStartup);
+                }
+
+                throw;
+            }
+
             _settings = updatedSettings;
+            AegisThemeManager.Apply(_settings.Theme, Application.Current.Resources);
+            UpdateTrayIcon();
             UpdatePerformanceTimer();
             LocalAssistantStatusText.Text = _settings.LocalAssistantEnabled
                 ? "Local assistant enabled. Check that Ollama and the selected model are running on this PC."
@@ -271,6 +332,7 @@ public partial class MainWindow : Window
             {
                 UpdatePerformanceView(_latestPerformanceSnapshot);
             }
+            UpdateAlertHub();
             if (!_settings.LocalAssistantEnabled)
             {
                 _localAssistantCancellation?.Cancel();
@@ -294,6 +356,14 @@ public partial class MainWindow : Window
         catch (UnauthorizedAccessException exception)
         {
             SettingsStatusText.Text = $"Could not save preferences: {exception.Message}";
+        }
+        catch (System.Security.SecurityException exception)
+        {
+            SettingsStatusText.Text = $"Could not update the current-user startup preference: {exception.Message}";
+        }
+        catch (InvalidOperationException exception)
+        {
+            SettingsStatusText.Text = $"Could not update the current-user startup preference: {exception.Message}";
         }
         catch (Microsoft.Data.Sqlite.SqliteException exception)
         {
@@ -383,6 +453,7 @@ public partial class MainWindow : Window
 
         var cancellation = new CancellationTokenSource();
         _localAssistantCancellation = cancellation;
+        var chatGeneration = _chatGeneration;
         _localChatMessages.Add(new LocalChatMessage("You", question));
         LocalAssistantQuestionTextBox.Clear();
         LocalAssistantStatusText.Text = "Generating a reply with the local model...";
@@ -399,6 +470,11 @@ public partial class MainWindow : Window
                 _localAssistantConversation,
                 cancellation.Token,
                 _latestSecuritySnapshot);
+
+            if (chatGeneration != _chatGeneration)
+            {
+                return;
+            }
 
             LocalAssistantStatusText.Text = reply.Message;
             if (reply.Succeeded && reply.Answer is not null)
@@ -420,6 +496,11 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+            if (chatGeneration != _chatGeneration)
+            {
+                return;
+            }
+
             LocalAssistantStatusText.Text = "Local model request cancelled.";
             _localChatMessages.Add(new LocalChatMessage("Aegis Seeker", "Request cancelled."));
         }
@@ -486,6 +567,7 @@ public partial class MainWindow : Window
                 : snapshot.ConnectionCollectionNote;
             SecuritySampleText.Text =
                 $"Captured {snapshot.CapturedAt.ToLocalTime():h:mm:ss tt}. This is a point-in-time inventory, not continuous monitoring.";
+            UpdateAlertHub();
         }
         catch (Exception exception) when (
             exception is UnauthorizedAccessException or
@@ -531,6 +613,172 @@ public partial class MainWindow : Window
                 item.Tag?.ToString(),
                 value.ToString(CultureInfo.InvariantCulture),
                 StringComparison.Ordinal));
+    }
+
+    private static void SelectComboBoxItem(System.Windows.Controls.ComboBox comboBox, string value)
+    {
+        comboBox.SelectedItem = comboBox.Items
+            .OfType<System.Windows.Controls.ComboBoxItem>()
+            .FirstOrDefault(item => string.Equals(item.Tag?.ToString(), value, StringComparison.Ordinal));
+    }
+
+    private static string ReadComboBoxText(System.Windows.Controls.ComboBox comboBox)
+    {
+        if (comboBox.SelectedItem is not System.Windows.Controls.ComboBoxItem selectedItem ||
+            string.IsNullOrWhiteSpace(selectedItem.Tag?.ToString()))
+        {
+            throw new ArgumentException("Select a value from each settings list.");
+        }
+
+        return selectedItem.Tag.ToString()!;
+    }
+
+    private void UpdateAlertHub()
+    {
+        var alerts = AlertHubBuilder.Build(
+            _latestPerformanceSnapshot,
+            _latestSecuritySnapshot,
+            _settings.ShowInAppPerformanceAlerts,
+            _settings.ShowInAppSecurityAlerts);
+        AlertHubItems.ItemsSource = alerts;
+        AlertHubEmptyText.Visibility = alerts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateTrayIcon()
+    {
+        if (!_settings.MinimizeToTray)
+        {
+            if (_isHiddenToTray)
+            {
+                RestoreFromTray();
+            }
+
+            if (_trayIcon is not null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.ContextMenuStrip?.Dispose();
+                _trayIcon.Dispose();
+                _trayIcon = null;
+            }
+
+            _trayIconAsset?.Dispose();
+            _trayIconAsset = null;
+            return;
+        }
+
+        _trayIcon ??= CreateTrayIcon();
+    }
+
+    private Forms.NotifyIcon CreateTrayIcon()
+    {
+        var resource = Application.GetResourceStream(
+            new Uri("pack://application:,,,/AegisSeeker.App;component/Assets/aegis-seeker-icon.ico"));
+        if (resource is null)
+        {
+            throw new InvalidOperationException("The Aegis Seeker tray icon resource could not be loaded.");
+        }
+
+        using (resource.Stream)
+        {
+            _trayIconAsset = new System.Drawing.Icon(resource.Stream);
+        }
+
+        var menu = new Forms.ContextMenuStrip();
+        var openItem = new Forms.ToolStripMenuItem("Open Aegis Seeker");
+        openItem.Click += (_, _) => RestoreFromTray();
+        var exitItem = new Forms.ToolStripMenuItem("Exit");
+        exitItem.Click += (_, _) => Close();
+        menu.Items.Add(openItem);
+        menu.Items.Add(exitItem);
+
+        var trayIcon = new Forms.NotifyIcon
+        {
+            Icon = _trayIconAsset,
+            Text = "Aegis Seeker",
+            ContextMenuStrip = menu
+        };
+        trayIcon.DoubleClick += (_, _) => RestoreFromTray();
+        return trayIcon;
+    }
+
+    private void RestoreFromTray()
+    {
+        if (_trayIcon is not null)
+        {
+            _trayIcon.Visible = false;
+        }
+
+        _isHiddenToTray = false;
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void ClearApplicationDataButton_Click(object sender, RoutedEventArgs e)
+    {
+        var confirmation = $"""
+            This will clear only Aegis Seeker data:
+
+            • Saved startup inventory and timeline records in { _databasePath }
+              (the empty database file and schema will remain for reuse)
+            • Aegis Seeker preferences in { _settingsPath } (preferences return to defaults)
+            • The current in-memory chat and security snapshot
+            • Only the Aegis Seeker value at {CurrentUserStartupRegistration.RegistryValuePath}
+
+            Other files, registry values, Ollama models, and Windows settings will not be changed.
+
+            Continue?
+            """;
+        if (MessageBox.Show(
+                this,
+                confirmation,
+                "Clear Aegis Seeker data",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            _startupRegistration.SetEnabled(false);
+            _timelineRepository.ClearAllData();
+            if (File.Exists(_settingsPath))
+            {
+                File.Delete(_settingsPath);
+            }
+
+            _localAssistantCancellation?.Cancel();
+            _chatGeneration++;
+            _localChatMessages.Clear();
+            _localAssistantConversation.Clear();
+            _latestSecuritySnapshot = null;
+            SecurityPostureItems.ItemsSource = Array.Empty<SecurityPostureItem>();
+            ConnectionsGrid.ItemsSource = Array.Empty<ProcessConnection>();
+            ConnectionCollectionNote.Text = "Security snapshot cleared. Refresh to capture a new local snapshot.";
+            _settings = new AegisSeekerSettings();
+            AegisThemeManager.Apply(_settings.Theme, Application.Current.Resources);
+            LoadSettingsControls();
+            UpdateTrayIcon();
+            UpdatePerformanceTimer();
+            if (_latestPerformanceSnapshot is not null)
+            {
+                UpdatePerformanceView(_latestPerformanceSnapshot);
+            }
+
+            UpdateLocalAssistantControls();
+            RefreshTimeline();
+            UpdateAlertHub();
+            SettingsStatusText.Text = "Aegis Seeker data cleared. Preferences are reset to defaults; unrelated data was left untouched.";
+        }
+        catch (Exception exception) when (
+            exception is IOException or
+            UnauthorizedAccessException or
+            System.Security.SecurityException or
+            Microsoft.Data.Sqlite.SqliteException)
+        {
+            SettingsStatusText.Text = $"Could not clear all Aegis Seeker data: {exception.Message}";
+        }
     }
 
     private static int ReadComboBoxValue(System.Windows.Controls.ComboBox comboBox)
