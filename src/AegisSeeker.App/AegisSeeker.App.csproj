@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\aegis-seeker-logo.png" />
+    <Resource Include="Assets\aegis-seeker-shell-crop.png" />
     <Resource Include="Assets\aegis-seeker-icon.ico" />
   </ItemGroup>
 

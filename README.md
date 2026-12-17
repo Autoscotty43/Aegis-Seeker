@@ -5,7 +5,7 @@ A local-first Windows app for understanding PC performance and security-relevant
 ## Current features
 
 - WPF desktop shell targeting .NET 10.
-- Brand styling uses the supplied Aegis Seeker logo with selectable Light/Dark palettes, high-contrast controls, responsive cards, and subtle motion that respects Windows client-area animation preferences. The Dark palette uses `#210033`, `#004FA3`, and `#000000`; the Light palette uses `#E8E8E8`, `#7EAFCD`, and `#455E6E`.
+- Brand styling uses the supplied Aegis Seeker logo with selectable Light/Dark palettes, high-contrast controls, responsive cards, and subtle motion that respects Windows client-area animation preferences. The Dark palette uses `#210033`, `#004FA3`, and `#1D0326`; the Light palette uses `#E8E8E8`, `#7EAFCD`, and `#455E6E`.
 - Alert Hub presents concise performance/security observations with their source, capture time, possible meaning, limits, and a suggested manual next step. Alerts are generated only from the latest local snapshots and do not diagnose threats or inspect connection contents.
 - Security overview of selected Windows Defender/Firewall settings, the existing startup change timeline, and a user-requested point-in-time IPv4 TCP/UDP endpoint inventory associated with process IDs.
 - Read-only performance dashboard refreshed every two seconds with system-wide CPU use, physical memory use, and free space on the Windows system drive.

@@ -63,6 +63,26 @@ public sealed class AegisSeekerSettingsStoreTests
         }
     }
 
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    public void SaveAndLoad_PersistsSelectedTheme(string theme)
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var store = new AegisSeekerSettingsStore(Path.Combine(directory, "settings.json"));
+
+            store.Save(new AegisSeekerSettings { Theme = theme });
+
+            Assert.Equal(theme, store.Load().Theme);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Fact]
     public void Load_ReportsInvalidPersistedSettingsInsteadOfSilentlyUsingDefaults()
     {

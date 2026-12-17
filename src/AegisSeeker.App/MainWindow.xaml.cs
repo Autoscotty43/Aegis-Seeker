@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly StartupTimelineService _timelineService;
     private readonly StartupTimelineRepository _timelineRepository;
     private readonly AegisSeekerSettingsStore _settingsStore;
+    private readonly AegisThemePreferenceService _themePreferenceService;
     private readonly string _settingsPath;
     private readonly CurrentUserStartupRegistration _startupRegistration = new();
     private readonly IPerformanceSnapshotReader _performanceReader;
@@ -38,6 +39,7 @@ public partial class MainWindow : Window
     private bool _isCheckingLocalAssistant;
     private bool _isClosing;
     private bool _isHiddenToTray;
+    private bool _isLoadingSettingsControls;
     private long _chatGeneration;
 
     public MainWindow()
@@ -50,6 +52,7 @@ public partial class MainWindow : Window
         _databasePath = Path.Combine(dataDirectory, "inventory.db");
         _settingsPath = Path.Combine(dataDirectory, "settings.json");
         _settingsStore = new AegisSeekerSettingsStore(_settingsPath);
+        _themePreferenceService = new AegisThemePreferenceService(_settingsStore);
         _settings = LoadSettings();
         AegisThemeManager.Apply(_settings.Theme, Application.Current.Resources);
         _timelineRepository = new StartupTimelineRepository(_databasePath);
@@ -271,16 +274,60 @@ public partial class MainWindow : Window
 
     private void LoadSettingsControls()
     {
-        SelectComboBoxItem(ThemeComboBox, _settings.Theme);
-        SelectComboBoxItem(RetentionDaysComboBox, _settings.TimelineRetentionDays);
-        SelectComboBoxItem(RefreshIntervalComboBox, _settings.PerformanceRefreshIntervalSeconds);
-        PauseWhenMinimizedCheckBox.IsChecked = _settings.PauseMonitoringWhenMinimized;
-        LaunchOnStartupCheckBox.IsChecked = _settings.LaunchOnStartup;
-        MinimizeToTrayCheckBox.IsChecked = _settings.MinimizeToTray;
-        ShowAlertsCheckBox.IsChecked = _settings.ShowInAppPerformanceAlerts;
-        ShowSecurityAlertsCheckBox.IsChecked = _settings.ShowInAppSecurityAlerts;
-        LocalAssistantEnabledCheckBox.IsChecked = _settings.LocalAssistantEnabled;
-        LocalAssistantModelTextBox.Text = _settings.LocalAssistantModel;
+        _isLoadingSettingsControls = true;
+        try
+        {
+            SelectComboBoxItem(ThemeComboBox, _settings.Theme);
+            SelectComboBoxItem(RetentionDaysComboBox, _settings.TimelineRetentionDays);
+            SelectComboBoxItem(RefreshIntervalComboBox, _settings.PerformanceRefreshIntervalSeconds);
+            PauseWhenMinimizedCheckBox.IsChecked = _settings.PauseMonitoringWhenMinimized;
+            LaunchOnStartupCheckBox.IsChecked = _settings.LaunchOnStartup;
+            MinimizeToTrayCheckBox.IsChecked = _settings.MinimizeToTray;
+            ShowAlertsCheckBox.IsChecked = _settings.ShowInAppPerformanceAlerts;
+            ShowSecurityAlertsCheckBox.IsChecked = _settings.ShowInAppSecurityAlerts;
+            LocalAssistantEnabledCheckBox.IsChecked = _settings.LocalAssistantEnabled;
+            LocalAssistantModelTextBox.Text = _settings.LocalAssistantModel;
+        }
+        finally
+        {
+            _isLoadingSettingsControls = false;
+        }
+    }
+
+    private void ThemeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isLoadingSettingsControls || e.OriginalSource != ThemeComboBox)
+        {
+            return;
+        }
+
+        try
+        {
+            var selectedTheme = ReadComboBoxText(ThemeComboBox);
+            if (string.Equals(selectedTheme, _settings.Theme, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _settings = _themePreferenceService.SaveSelection(_settings, selectedTheme);
+            AegisThemeManager.Apply(_settings.Theme, Application.Current.Resources);
+            SettingsStatusText.Text = $"{_settings.Theme} theme applied and saved.";
+        }
+        catch (ArgumentException exception)
+        {
+            SettingsStatusText.Text = $"Theme not changed: {exception.Message}";
+            SelectComboBoxItem(ThemeComboBox, _settings.Theme);
+        }
+        catch (IOException exception)
+        {
+            SettingsStatusText.Text = $"Could not save theme: {exception.Message}";
+            SelectComboBoxItem(ThemeComboBox, _settings.Theme);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            SettingsStatusText.Text = $"Could not save theme: {exception.Message}";
+            SelectComboBoxItem(ThemeComboBox, _settings.Theme);
+        }
     }
 
     private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)

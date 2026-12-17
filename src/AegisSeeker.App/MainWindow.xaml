@@ -370,15 +370,12 @@
                             <StackPanel>
                                 <TextBlock Text="Appearance" FontSize="17" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AegisTextPrimaryBrush}" />
-                                <TextBlock Text="Color theme" Margin="0,14,0,6"
-                                           Foreground="{DynamicResource AegisTextSecondaryBrush}" />
-                                <ComboBox x:Name="ThemeComboBox" Width="180" HorizontalAlignment="Left">
+                                <ComboBox x:Name="ThemeComboBox" Width="180" Margin="0,14,0,0"
+                                          HorizontalAlignment="Left"
+                                          SelectionChanged="ThemeComboBox_SelectionChanged">
                                     <ComboBoxItem Content="Dark" Tag="Dark" />
                                     <ComboBoxItem Content="Light" Tag="Light" />
                                 </ComboBox>
-                                <TextBlock Text="Dark uses #210033, #004FA3, and #000000. Light uses #E8E8E8, #7EAFCD, and #455E6E."
-                                           Margin="0,8,0,0" FontSize="12"
-                                           Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 

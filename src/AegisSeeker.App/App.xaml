@@ -4,7 +4,7 @@
              xmlns:local="clr-namespace:AegisSeeker.App"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="AegisBackgroundBrush" Color="#000000" />
+        <SolidColorBrush x:Key="AegisBackgroundBrush" Color="#1D0326" />
         <SolidColorBrush x:Key="AegisSurfaceBrush" Color="#210033" />
         <SolidColorBrush x:Key="AegisSurfaceSubtleBrush" Color="#2B1439" />
         <SolidColorBrush x:Key="AegisSurfaceRaisedBrush" Color="#391E48" />
