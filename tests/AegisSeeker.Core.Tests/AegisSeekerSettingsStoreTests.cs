@@ -45,6 +45,7 @@ public sealed class AegisSeekerSettingsStoreTests
                 ShowInAppPerformanceAlerts = false,
                 ShowInAppSecurityAlerts = false,
                 PauseMonitoringWhenMinimized = false,
+                GameModeEnabled = true,
                 LaunchOnStartup = true,
                 MinimizeToTray = true,
                 Theme = "Light",

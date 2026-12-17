@@ -22,11 +22,129 @@ public sealed class WindowsNetworkConnectionReader
         var connections = new List<ProcessConnection>();
         ReadTcpConnections(observedAt, connections);
         ReadUdpEndpoints(observedAt, connections);
+        var metadataCache = new Dictionary<int, ProcessMetadata>();
         return connections
+            .Select(connection => AddProcessMetadata(connection, metadataCache))
             .OrderBy(connection => connection.ProcessName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(connection => connection.Protocol)
             .ThenBy(connection => connection.LocalEndpoint, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
+
+    private static ProcessConnection AddProcessMetadata(
+        ProcessConnection connection,
+        IDictionary<int, ProcessMetadata> cache)
+    {
+        if (!cache.TryGetValue(connection.ProcessId, out var metadata))
+        {
+            metadata = ReadProcessMetadata(connection.ProcessId);
+            cache.Add(connection.ProcessId, metadata);
+        }
+
+        return connection with
+        {
+            ExecutablePath = metadata.Path,
+            FileCompany = metadata.Company,
+            ProcessStartedAt = metadata.StartedAt
+        };
+    }
+
+    private static ProcessMetadata ReadProcessMetadata(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            var startedAt = ReadProcessStartedAt(process);
+            var path = ReadExecutablePath(process);
+            var company = ReadFileCompany(path);
+            return new ProcessMetadata(path, company, startedAt);
+        }
+        catch (ArgumentException)
+        {
+            return new ProcessMetadata(null, null, null);
+        }
+        catch (InvalidOperationException)
+        {
+            return new ProcessMetadata(null, null, null);
+        }
+        catch (Win32Exception)
+        {
+            return new ProcessMetadata(null, null, null);
+        }
+    }
+
+    private static DateTimeOffset? ReadProcessStartedAt(Process process)
+    {
+        try
+        {
+            return new DateTimeOffset(process.StartTime);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static string? ReadExecutablePath(Process process)
+    {
+        try
+        {
+            return process.MainModule?.FileName;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static string? ReadFileCompany(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            var company = FileVersionInfo.GetVersionInfo(path).CompanyName;
+            return string.IsNullOrWhiteSpace(company) ? null : company;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static void ReadTcpConnections(DateTimeOffset observedAt, ICollection<ProcessConnection> connections)
@@ -197,6 +315,11 @@ public sealed class WindowsNetworkConnectionReader
         int addressFamily,
         int tableClass,
         uint reserved);
+
+    private sealed record ProcessMetadata(
+        string? Path,
+        string? Company,
+        DateTimeOffset? StartedAt);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct TcpRowOwnerPid

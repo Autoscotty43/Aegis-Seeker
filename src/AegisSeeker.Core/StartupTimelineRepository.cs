@@ -7,14 +7,10 @@ public sealed class StartupTimelineRepository
 {
     private readonly string _connectionString;
 
-    static StartupTimelineRepository()
-    {
-        SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
-    }
-
     public StartupTimelineRepository(string databasePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+        SqliteProviderInitializer.Initialize();
         var fullPath = Path.GetFullPath(databasePath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         _connectionString = new SqliteConnectionStringBuilder
@@ -77,6 +73,7 @@ public sealed class StartupTimelineRepository
         command.CommandText = """
             DELETE FROM TimelineEvents;
             DELETE FROM CurrentStartupItems;
+            DELETE FROM AlertHistory;
             UPDATE CaptureMetadata SET HasBaseline = 0 WHERE Id = 1;
             """;
         command.ExecuteNonQuery();
@@ -179,6 +176,18 @@ public sealed class StartupTimelineRepository
                 Name TEXT NOT NULL,
                 Location TEXT NOT NULL,
                 Details TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS AlertHistory (
+                Fingerprint TEXT PRIMARY KEY,
+                Title TEXT NOT NULL,
+                Source TEXT NOT NULL,
+                ObservedAt TEXT NOT NULL,
+                Observation TEXT NOT NULL,
+                WhatItMayMean TEXT NOT NULL,
+                Limitations TEXT NOT NULL,
+                SuggestedNextStep TEXT NOT NULL,
+                OccurrenceCount INTEGER NOT NULL,
+                IsDismissed INTEGER NOT NULL DEFAULT 0
             );
             """;
         command.ExecuteNonQuery();

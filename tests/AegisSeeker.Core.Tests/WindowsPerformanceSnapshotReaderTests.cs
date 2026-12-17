@@ -5,6 +5,23 @@ namespace AegisSeeker.Core.Tests;
 public sealed class WindowsPerformanceSnapshotReaderTests
 {
     [Fact]
+    public void ProcessPerformanceReader_ReturnsPerProcessMemoryAndIoWhereWindowsAllows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var currentProcess = System.Diagnostics.Process.GetCurrentProcess();
+        var readings = new WindowsProcessPerformanceReader().ReadSnapshot();
+
+        var current = Assert.Single(readings.Where(reading => reading.ProcessId == currentProcess.Id));
+        Assert.Equal(currentProcess.ProcessName, current.ProcessName);
+        Assert.True(current.WorkingSetBytes is > 0);
+        Assert.NotNull(current.StartedAt);
+    }
+
+    [Fact]
     public void ReadSnapshot_CollectsWindowsSystemMetricsAndCpuDelta()
     {
         if (!OperatingSystem.IsWindows())

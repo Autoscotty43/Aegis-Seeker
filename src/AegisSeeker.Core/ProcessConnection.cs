@@ -42,6 +42,12 @@ public sealed record ProcessConnection(
     string State,
     string DirectionNote)
 {
+    public string? ExecutablePath { get; init; }
+
+    public string? FileCompany { get; init; }
+
+    public DateTimeOffset? ProcessStartedAt { get; init; }
+
     public string DirectionLabel => Direction switch
     {
         ConnectionDirection.Listening => "Listening",

@@ -19,11 +19,13 @@ public partial class MainWindow : Window
 {
     private readonly StartupTimelineService _timelineService;
     private readonly StartupTimelineRepository _timelineRepository;
+    private readonly AlertHistoryRepository _alertHistoryRepository;
     private readonly AegisSeekerSettingsStore _settingsStore;
     private readonly AegisThemePreferenceService _themePreferenceService;
     private readonly string _settingsPath;
     private readonly CurrentUserStartupRegistration _startupRegistration = new();
     private readonly IPerformanceSnapshotReader _performanceReader;
+    private readonly WindowsProcessPerformanceReader _processPerformanceReader = new();
     private readonly OllamaLocalAssistantClient _localAssistantClient;
     private readonly DispatcherTimer _performanceTimer;
     private readonly string _databasePath;
@@ -57,6 +59,8 @@ public partial class MainWindow : Window
         AegisThemeManager.Apply(_settings.Theme, Application.Current.Resources);
         _timelineRepository = new StartupTimelineRepository(_databasePath);
         _timelineRepository.PruneEventsOlderThan(_settings.TimelineRetentionDays);
+        _alertHistoryRepository = new AlertHistoryRepository(_databasePath);
+        _alertHistoryRepository.PruneOlderThan(_settings.TimelineRetentionDays);
         _timelineService = new StartupTimelineService(
             new StartupRegistryReader(),
             _timelineRepository);
@@ -90,6 +94,7 @@ public partial class MainWindow : Window
         UpdateTrayIcon();
         LocalChatHistory.ItemsSource = _localChatMessages;
         ConnectionsGrid.ItemsSource = Array.Empty<ProcessConnection>();
+        ProcessPerformanceGrid.ItemsSource = Array.Empty<ProcessPerformanceReading>();
         SecurityPostureItems.ItemsSource = Array.Empty<SecurityPostureItem>();
         UpdateLocalAssistantControls();
         RefreshTimeline();
@@ -142,7 +147,28 @@ public partial class MainWindow : Window
         DetailsDialog.Show(
             this,
             alert.Title,
-            $"Source: {alert.Source}\nObserved: {alert.ObservedAt.ToLocalTime():f}\n\nWhat was observed\n{alert.Observation}\n\nWhy it may matter\n{alert.WhatItMayMean}\n\nWhat this does not tell us\n{alert.Limitations}\n\nA safe next step\n{alert.SuggestedNextStep}");
+            $"Source: {alert.Source}\nLast observed: {alert.ObservedAt.ToLocalTime():f}\n{alert.HistorySummary}\n\nWhat was observed\n{alert.Observation}\n\nWhy it may matter\n{alert.WhatItMayMean}\n\nWhat this does not tell us\n{alert.Limitations}\n\nA safe next step\n{alert.SuggestedNextStep}");
+    }
+
+    private void ShowDismissedAlertsCheckBox_Click(object sender, RoutedEventArgs e) =>
+        UpdateAlertHub();
+
+    private void ToggleAlertDismissed_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { DataContext: AegisAlert alert })
+        {
+            return;
+        }
+
+        try
+        {
+            _alertHistoryRepository.SetDismissed(alert.Fingerprint, !alert.IsDismissed);
+            UpdateAlertHub();
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException exception)
+        {
+            AlertHubStatusText.Text = $"Could not update this alert: {exception.Message}";
+        }
     }
 
     private void PerformanceFindingDetails_Click(object sender, RoutedEventArgs e)
@@ -157,6 +183,12 @@ public partial class MainWindow : Window
             finding.Headline,
             $"What was observed\n{finding.Observation}\n\nWhy it may matter\nThis reading can be one factor in a slowdown, especially if it stays high while you notice a problem.\n\nWhat this does not tell us\nA short system-wide sample cannot identify the cause or which app is responsible.\n\nA safe next step\n{finding.ManualGuidance}");
     }
+
+    private void ProcessPerformanceDetails_Click(object sender, RoutedEventArgs e) =>
+        DetailsDialog.Show(
+            this,
+            "About per-process activity",
+            "CPU is estimated from CPU time between samples. Memory is the process working set; I/O values are cumulative read/write bytes since each process started, not current disk speed.\n\nWindows may withhold details for protected or short-lived processes. An unavailable value is not zero, and this snapshot cannot identify whether activity is expected for your workload.");
 
     private void SecurityPostureDetails_Click(object sender, RoutedEventArgs e)
     {
@@ -174,7 +206,32 @@ public partial class MainWindow : Window
         DetailsDialog.Show(
             this,
             item.Name,
-            $"Source: Windows security settings\n\nWhat was observed\n{item.Evidence}\n\nWhy it may matter\n{item.Explanation}\n\nWhat this does not tell us\nThis selected check does not show whether every protection feature is active or whether the PC is safe.\n\nA safe next step\n{nextStep}");
+            $"Source: {item.Source}\nLast checked: {_latestSecuritySnapshot?.CapturedAt.ToLocalTime().ToString("f", CultureInfo.CurrentCulture) ?? "not available"}\n\nWhat was observed\n{item.Evidence}\n\nWhy it may matter\n{item.Explanation}\n\nWhat this does not tell us\nThis selected check does not show whether every protection feature is active or whether the PC is safe.\n\nA safe next step\n{nextStep}");
+    }
+
+    private void OpenWindowsSecurity_Click(object sender, RoutedEventArgs e) =>
+        OpenWindowsPage("windowsdefender:", "Windows Security");
+
+    private void OpenWindowsUpdateSettings_Click(object sender, RoutedEventArgs e) =>
+        OpenWindowsPage("ms-settings:windowsupdate", "Windows Update settings");
+
+    private void OpenWindowsPage(string uri, string pageName)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (System.ComponentModel.Win32Exception exception)
+        {
+            SettingsStatusText.Text = $"Could not open {pageName}: {exception.Message}";
+        }
+        catch (InvalidOperationException exception)
+        {
+            SettingsStatusText.Text = $"Could not open {pageName}: {exception.Message}";
+        }
     }
 
     private void SecurityLimitsDetails_Click(object sender, RoutedEventArgs e) =>
@@ -187,7 +244,7 @@ public partial class MainWindow : Window
         DetailsDialog.Show(
             this,
             "About connection details",
-            "This view shows a point-in-time list of IPv4 TCP/UDP endpoints and associated process IDs. It does not record network traffic or show what data was sent.\n\nA listening port does not prove a remote computer connected. Established TCP direction may be unclear, and UDP does not provide a remote endpoint in this snapshot. Short-lived connections may be missed.\n\nAn unfamiliar process or address is not proof of harmful activity. If something concerns you, check its publisher and look it up using a trusted source.");
+            "This view shows a point-in-time list of IPv4 TCP/UDP endpoints and associated process IDs, plus process path, start time, and file-company metadata when Windows allows access. File-company information comes from version metadata and is not a verified digital signature. It does not record network traffic or show what data was sent.\n\nA listening port does not prove a remote computer connected. Established TCP direction may be unclear, and UDP does not provide a remote endpoint in this snapshot. Short-lived connections may be missed.\n\nAn unfamiliar process or address is not proof of harmful activity. Check details with a trusted source before drawing conclusions.");
 
     private void StartupTimelineDetails_Click(object sender, RoutedEventArgs e) =>
         DetailsDialog.Show(
@@ -246,6 +303,7 @@ public partial class MainWindow : Window
             var snapshot = await Task.Run(_performanceReader.ReadSnapshot);
             _latestPerformanceSnapshot = snapshot;
             UpdatePerformanceView(snapshot);
+            await RefreshProcessPerformanceAsync();
             StatusText.Text = $"Read-only monitoring - Local database: {_databasePath}";
         }
         catch (UnauthorizedAccessException exception)
@@ -267,6 +325,29 @@ public partial class MainWindow : Window
         finally
         {
             _isReadingPerformance = false;
+        }
+    }
+
+    private async Task RefreshProcessPerformanceAsync()
+    {
+        try
+        {
+            var readings = await Task.Run(_processPerformanceReader.ReadSnapshot);
+            ProcessPerformanceGrid.ItemsSource = readings;
+            ProcessPerformanceNote.Text =
+                $"{readings.Count} process(es) sampled at {DateTimeOffset.Now:t}. Protected process details may be unavailable.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            ProcessPerformanceNote.Text = "Some process metrics are unavailable due to Windows access limits.";
+        }
+        catch (Win32Exception)
+        {
+            ProcessPerformanceNote.Text = "Windows could not read process metrics this time.";
+        }
+        catch (InvalidOperationException)
+        {
+            ProcessPerformanceNote.Text = "Process metrics are temporarily unavailable.";
         }
     }
 
@@ -315,7 +396,10 @@ public partial class MainWindow : Window
         GuidanceEmptyText.Visibility = findings.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
-        PerformanceSampleText.Text = $"Updated {snapshot.CapturedAt.ToLocalTime():h:mm:ss tt}";
+        var refreshSeconds = PerformanceSamplingPolicy.GetRefreshIntervalSeconds(_settings);
+        var mode = _settings.GameModeEnabled ? "Game Mode" : "Standard";
+        PerformanceSampleText.Text =
+            $"Updated {snapshot.CapturedAt.ToLocalTime():h:mm:ss tt} · {mode}, every {refreshSeconds}s";
         UpdateAlertHub();
     }
 
@@ -350,6 +434,7 @@ public partial class MainWindow : Window
             SelectComboBoxItem(RetentionDaysComboBox, _settings.TimelineRetentionDays);
             SelectComboBoxItem(RefreshIntervalComboBox, _settings.PerformanceRefreshIntervalSeconds);
             PauseWhenMinimizedCheckBox.IsChecked = _settings.PauseMonitoringWhenMinimized;
+            GameModeCheckBox.IsChecked = _settings.GameModeEnabled;
             LaunchOnStartupCheckBox.IsChecked = _settings.LaunchOnStartup;
             MinimizeToTrayCheckBox.IsChecked = _settings.MinimizeToTray;
             ShowAlertsCheckBox.IsChecked = _settings.ShowInAppPerformanceAlerts;
@@ -409,6 +494,7 @@ public partial class MainWindow : Window
                 TimelineRetentionDays = ReadComboBoxValue(RetentionDaysComboBox),
                 PerformanceRefreshIntervalSeconds = ReadComboBoxValue(RefreshIntervalComboBox),
                 PauseMonitoringWhenMinimized = PauseWhenMinimizedCheckBox.IsChecked == true,
+                GameModeEnabled = GameModeCheckBox.IsChecked == true,
                 LaunchOnStartup = LaunchOnStartupCheckBox.IsChecked == true,
                 MinimizeToTray = MinimizeToTrayCheckBox.IsChecked == true,
                 ShowInAppPerformanceAlerts = ShowAlertsCheckBox.IsChecked == true,
@@ -456,10 +542,11 @@ public partial class MainWindow : Window
             UpdateLocalAssistantControls();
 
             var deletedEvents = _timelineRepository.PruneEventsOlderThan(_settings.TimelineRetentionDays);
+            var deletedAlerts = _alertHistoryRepository.PruneOlderThan(_settings.TimelineRetentionDays);
             RefreshTimeline();
-            SettingsStatusText.Text = deletedEvents == 0
+            SettingsStatusText.Text = deletedEvents == 0 && deletedAlerts == 0
                 ? "Preferences saved on this device."
-                : $"Preferences saved. Removed {deletedEvents} expired timeline event(s).";
+                : $"Preferences saved. Removed {deletedEvents} expired timeline event(s) and {deletedAlerts} alert-history record(s).";
         }
         catch (ArgumentException exception)
         {
@@ -712,7 +799,8 @@ public partial class MainWindow : Window
     private void UpdatePerformanceTimer()
     {
         _performanceTimer.Stop();
-        _performanceTimer.Interval = TimeSpan.FromSeconds(_settings.PerformanceRefreshIntervalSeconds);
+        _performanceTimer.Interval = TimeSpan.FromSeconds(
+            PerformanceSamplingPolicy.GetRefreshIntervalSeconds(_settings));
 
         if (IsLoaded &&
             !(_settings.PauseMonitoringWhenMinimized && WindowState == WindowState.Minimized))
@@ -751,13 +839,32 @@ public partial class MainWindow : Window
 
     private void UpdateAlertHub()
     {
-        var alerts = AlertHubBuilder.Build(
-            _latestPerformanceSnapshot,
-            _latestSecuritySnapshot,
-            _settings.ShowInAppPerformanceAlerts,
-            _settings.ShowInAppSecurityAlerts);
-        AlertHubItems.ItemsSource = alerts;
-        AlertHubEmptyText.Visibility = alerts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        try
+        {
+            var newObservations = AlertHubBuilder.Build(
+                _latestPerformanceSnapshot,
+                _latestSecuritySnapshot,
+                _settings.ShowInAppPerformanceAlerts,
+                _settings.ShowInAppSecurityAlerts);
+            _alertHistoryRepository.RecordObservations(newObservations);
+            var history = _alertHistoryRepository.GetHistory(
+                ShowDismissedAlertsCheckBox.IsChecked == true);
+            AlertHubItems.ItemsSource = history;
+            AlertHubEmptyText.Text = ShowDismissedAlertsCheckBox.IsChecked == true
+                ? "No observations have been recorded yet."
+                : "No active observations. Turn on “Show dismissed observations” to review dismissed items.";
+            AlertHubEmptyText.Visibility = history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            AlertHubStatusText.Text =
+                $"{history.Count} alert-history record(s) shown. Records are stored locally using the timeline retention period.";
+        }
+        catch (Exception exception) when (
+            exception is Microsoft.Data.Sqlite.SqliteException or FormatException)
+        {
+            AlertHubItems.ItemsSource = Array.Empty<AegisAlert>();
+            AlertHubEmptyText.Text = "Alert history is unavailable.";
+            AlertHubEmptyText.Visibility = Visibility.Visible;
+            AlertHubStatusText.Text = $"Could not read or save alert history: {exception.Message}";
+        }
     }
 
     private void UpdateTrayIcon()
@@ -836,6 +943,7 @@ public partial class MainWindow : Window
             This will clear only Aegis Seeker data:
 
             • Saved startup inventory and timeline records in { _databasePath }
+              (including Alert Hub history and dismissal choices)
               (the empty database file and schema will remain for reuse)
             • Aegis Seeker preferences in { _settingsPath } (preferences return to defaults)
             • The current in-memory chat and security snapshot
@@ -884,7 +992,10 @@ public partial class MainWindow : Window
 
             UpdateLocalAssistantControls();
             RefreshTimeline();
-            UpdateAlertHub();
+            AlertHubItems.ItemsSource = Array.Empty<AegisAlert>();
+            AlertHubEmptyText.Text = "No observations have been recorded yet.";
+            AlertHubEmptyText.Visibility = Visibility.Visible;
+            AlertHubStatusText.Text = "Alert history cleared.";
             SettingsStatusText.Text = "Aegis Seeker data cleared. Preferences are reset to defaults; unrelated data was left untouched.";
         }
         catch (Exception exception) when (

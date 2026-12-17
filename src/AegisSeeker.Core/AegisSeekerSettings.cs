@@ -20,6 +20,8 @@ public sealed record AegisSeekerSettings
 
     public bool PauseMonitoringWhenMinimized { get; init; } = true;
 
+    public bool GameModeEnabled { get; init; }
+
     public bool LaunchOnStartup { get; init; }
 
     public bool MinimizeToTray { get; init; }

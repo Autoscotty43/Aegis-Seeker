@@ -13,4 +13,7 @@ public sealed record SecurityPostureItem(
     string Name,
     SecurityPostureState State,
     string Evidence,
-    string Explanation);
+    string Explanation)
+{
+    public string Source { get; init; } = "Windows";
+}

@@ -86,11 +86,24 @@ public sealed class StartupTimelineRepositoryTests
         try
         {
             var repository = new StartupTimelineRepository(Path.Combine(temporaryDirectory, "inventory.db"));
+            var alerts = new AlertHistoryRepository(Path.Combine(temporaryDirectory, "inventory.db"));
             repository.RecordCapture([new StartupItem("HKCU\\Run", "Agent", "agent.exe")]);
+            alerts.RecordObservations(
+            [
+                new AegisAlert(
+                    "High CPU use",
+                    "Performance - CPU",
+                    DateTimeOffset.UtcNow,
+                    "The CPU reading was high.",
+                    "May contribute to a slowdown.",
+                    "Brief readings are not diagnostic.",
+                    "Check again if it continues.")
+            ]);
 
             repository.ClearAllData();
 
             Assert.Empty(repository.GetRecentEvents());
+            Assert.Empty(alerts.GetHistory(includeDismissed: true));
             var firstCaptureAfterClear = repository.RecordCapture([]);
             Assert.Equal("Baseline", Assert.Single(firstCaptureAfterClear).ChangeType);
         }

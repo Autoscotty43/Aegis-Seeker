@@ -97,6 +97,34 @@
                         <Border Margin="0,18,0,0" Padding="18" Background="{DynamicResource AegisSurfaceBrush}"
                                 BorderBrush="{DynamicResource AegisBorderBrush}" BorderThickness="1" CornerRadius="6">
                             <StackPanel>
+                                <TextBlock Text="Per-process activity" FontSize="18" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AegisTextPrimaryBrush}" />
+                                <TextBlock x:Name="ProcessPerformanceNote"
+                                           Text="Sampling process CPU, memory, and I/O metadata..."
+                                           Margin="0,5,0,10" Foreground="{DynamicResource AegisTextSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                                <DataGrid x:Name="ProcessPerformanceGrid" AutoGenerateColumns="False"
+                                          IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                          Background="{DynamicResource AegisSurfaceBrush}"
+                                          BorderBrush="{DynamicResource AegisBorderBrush}" BorderThickness="1"
+                                          MaxHeight="320">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Process" Binding="{Binding ProcessName}" Width="2*" />
+                                        <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="70" />
+                                        <DataGridTextColumn Header="CPU" Binding="{Binding CpuUsageLabel}" Width="*" />
+                                        <DataGridTextColumn Header="Memory" Binding="{Binding WorkingSetLabel}" Width="*" />
+                                        <DataGridTextColumn Header="I/O since start" Binding="{Binding IoLabel}" Width="2*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="See more" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                        Padding="10,5" Click="ProcessPerformanceDetails_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,18,0,0" Padding="18" Background="{DynamicResource AegisSurfaceBrush}"
+                                BorderBrush="{DynamicResource AegisBorderBrush}" BorderThickness="1" CornerRadius="6">
+                            <StackPanel>
                                 <TextBlock Text="What may need attention" FontSize="18"
                                            FontWeight="SemiBold" Foreground="{DynamicResource AegisTextPrimaryBrush}" />
                                 <TextBlock x:Name="GuidanceEmptyText"
@@ -135,6 +163,11 @@
                                    Foreground="{DynamicResource AegisTextPrimaryBrush}" />
                         <TextBlock Text="Recent observations from your PC."
                                    Margin="0,4,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <CheckBox x:Name="ShowDismissedAlertsCheckBox" Content="Show dismissed observations"
+                                  Margin="0,10,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}"
+                                  Click="ShowDismissedAlertsCheckBox_Click" />
+                        <TextBlock x:Name="AlertHubStatusText" Margin="0,4,0,8"
+                                   Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                         <Border Margin="0,14,0,14" Padding="12" Background="{DynamicResource AegisCautionSurfaceBrush}"
                                 BorderBrush="{DynamicResource AegisCautionBrush}" BorderThickness="1" CornerRadius="5">
                             <StackPanel>
@@ -164,10 +197,16 @@
                                             </DockPanel>
                                             <TextBlock Text="{Binding Source}" Margin="0,4,0,0" FontSize="12"
                                                        Foreground="{DynamicResource AegisAccentTextBrush}" />
+                                            <TextBlock Text="{Binding HistorySummary}" Margin="0,4,0,0" FontSize="12"
+                                                       Foreground="{DynamicResource AegisTextMutedBrush}" />
                                             <TextBlock Text="{Binding Observation}" Margin="0,10,0,0"
                                                        Foreground="{DynamicResource AegisTextPrimaryBrush}" TextWrapping="Wrap" />
-                                            <Button Content="See more" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                                    Padding="10,5" Click="AlertDetails_Click" />
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Button Content="See more" Margin="0,0,8,0"
+                                                        Padding="10,5" Click="AlertDetails_Click" />
+                                                <Button Content="{Binding DismissActionLabel}" Tag="{Binding}"
+                                                        Padding="10,5" Click="ToggleAlertDismissed_Click" />
+                                            </WrapPanel>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -201,6 +240,10 @@
                                     Background="{DynamicResource AegisPrimaryBrush}" Foreground="{DynamicResource AegisOnPrimaryBrush}"
                                     BorderThickness="0" FontWeight="SemiBold"
                                     Click="RefreshSecurityButton_Click" />
+                            <Button Content="Open Windows Security" Padding="14,8" Margin="0,0,8,8"
+                                    Click="OpenWindowsSecurity_Click" />
+                            <Button Content="Windows Update settings" Padding="14,8" Margin="0,0,8,8"
+                                    Click="OpenWindowsUpdateSettings_Click" />
                             <Button Content="Capture startup inventory" Padding="16,10" Margin="0,0,8,8"
                                     Background="{DynamicResource AegisAccentBrush}" Foreground="{DynamicResource AegisOnAccentBrush}"
                                     BorderThickness="0" FontWeight="SemiBold"
@@ -258,7 +301,10 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Observed (UTC)" Binding="{Binding ObservedAt, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="150" />
                                 <DataGridTextColumn Header="Process" Binding="{Binding ProcessName}" Width="150" />
+                                <DataGridTextColumn Header="File company (not signature-verified)" Binding="{Binding FileCompany}" Width="220" />
                                 <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="65" />
+                                <DataGridTextColumn Header="Process started" Binding="{Binding ProcessStartedAt, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="160" />
+                                <DataGridTextColumn Header="Executable path" Binding="{Binding ExecutablePath}" Width="300" />
                                 <DataGridTextColumn Header="Protocol" Binding="{Binding Protocol}" Width="70" />
                                 <DataGridTextColumn Header="Direction" Binding="{Binding DirectionLabel}" Width="175" />
                                 <DataGridTextColumn Header="Local endpoint" Binding="{Binding LocalEndpoint}" Width="155" />
@@ -417,6 +463,11 @@
                                           Content="Pause performance monitoring while the app is minimized"
                                           Margin="0,14,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" />
                                 <TextBlock Text="Pausing while minimized reduces background sampling; readings resume when the window is restored."
+                                           Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
+                                <CheckBox x:Name="GameModeCheckBox"
+                                          Content="Game Mode: reduce Aegis Seeker background sampling"
+                                          Margin="0,14,0,0" Foreground="{DynamicResource AegisTextSecondaryBrush}" />
+                                <TextBlock Text="When enabled, performance sampling runs no more often than every 30 seconds. This only changes Aegis Seeker; it does not affect games or Windows security."
                                            Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource AegisTextMutedBrush}" TextWrapping="Wrap" />
                                 <CheckBox x:Name="LaunchOnStartupCheckBox"
                                           Content="Launch Aegis Seeker when I sign in"

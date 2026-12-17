@@ -31,13 +31,16 @@ public sealed class WindowsSecurityInventoryReader
             connectionCollectionNote = $"The Windows connection snapshot was incomplete: {exception.Message}";
         }
 
+        var posture = SecurityPostureAdvisor.CreateChecks(
+            defenderAntivirusEnabled,
+            defenderRealtimeEnabled,
+            firewallProfiles,
+            registeredAntivirusCount)
+            .Concat(new WindowsAdditionalSecurityChecksReader().ReadChecks())
+            .ToArray();
         return new SecurityInventorySnapshot(
             capturedAt,
-            SecurityPostureAdvisor.CreateChecks(
-                defenderAntivirusEnabled,
-                defenderRealtimeEnabled,
-                firewallProfiles,
-                registeredAntivirusCount),
+            posture,
             connections,
             connectionCollectionNote);
     }
