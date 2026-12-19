@@ -1,55 +1,86 @@
 # Aegis Seeker
 
-A local-first Windows app for understanding PC performance and security-relevant system changes.
+Aegis Seeker is a local-first Windows companion for understanding selected PC performance readings and security-relevant observations. It complements antivirus and firewall tools; it does not replace them or claim to detect every threat.
 
-## Current features
+## What it does
 
-- WPF desktop shell targeting .NET 10.
-- Brand styling uses the supplied Aegis Seeker logo with selectable Light/Dark palettes, high-contrast controls, responsive cards, and subtle motion that respects Windows client-area animation preferences. The Dark palette uses `#210033`, `#004FA3`, and `#1D0326`; the Light palette uses `#E8E8E8`, `#7EAFCD`, and `#455E6E`.
-- Alert Hub presents concise performance/security observations with their source, last-seen time, possible meaning, limits, suggested manual next step, repeat count, and a local dismiss/restore control. History is kept in SQLite and pruned using the configured retention period; it does not diagnose threats or inspect connection contents.
-- Security overview of selected Windows Defender/Firewall settings plus read-only Secure Boot, TPM, BitLocker protection, and local Windows Update history checks. Check results include their source and last capture time; unavailable data stays unknown.
-- A user-requested point-in-time IPv4 TCP/UDP endpoint inventory associated with process IDs, with explicit direction and coverage limitations.
-- Read-only performance dashboard refreshed every two seconds with system-wide CPU use, physical memory use, and free space on the Windows system drive.
-- Per-process CPU estimates, working-set memory, and cumulative read/write I/O where Windows permits access. Protected processes may have missing values; I/O is not a current disk-speed measurement.
-- Optional Game Mode slows only Aegis Seeker's performance sampling to at most once every 30 seconds; it does not change games or Windows behavior.
-- Plain-language indicators for sustained high CPU or memory use and low system-drive space, with manual troubleshooting guidance. These are quick indicators, not a diagnosis; the app makes no system changes.
-- Local Settings for theme, performance refresh cadence, pausing while minimized, Alert Hub performance/security observations, local timeline retention, and optional local assistant use.
-- Optional current-user launch-on-sign-in (off by default, no elevation) and minimize-to-tray (off by default; closing the window still exits).
-- A confirmed clear-data action that removes Aegis Seeker inventory/timeline records, preferences, current in-memory chat/security snapshot, and only its own current-user startup registration. It leaves the empty SQLite database for reuse and does not touch unrelated files, registry values, Ollama models, or Windows settings.
-- Optional local chat through Ollama on `127.0.0.1:11434`, grounded in the latest performance snapshot and up to 10 startup timeline events. Chat history exists only in app memory for the current session.
-- Scans the current user's and machine-wide `Run` and `RunOnce` registry keys without elevation or modifying them.
-- Saves the latest inventory and an observed-change timeline in SQLite under `%LOCALAPPDATA%\AegisSeeker\inventory.db`.
-- The first scan establishes a baseline. Later scans record added, removed, and changed startup entries; unchanged scans are also recorded.
-- The app does not remove startup entries, run as administrator, or install a background service.
+- Shows system-wide CPU use, physical memory use, and free space on the Windows system drive.
+- Shows per-process CPU estimates, working-set memory, and cumulative read/write I/O where Windows permits access. Protected processes may have missing values; I/O totals are not current disk speed.
+- Provides an optional Game Mode that slows only Aegis Seeker's own performance sampling to at most once every 30 seconds. It does not change games or Windows behavior.
+- Presents concise performance and security observations in Alert Hub, with source, last-seen time, possible meaning, limitations, manual next steps, repeat counts, and local dismiss/restore controls. History uses the configured local retention period.
+- Reads selected Windows Defender and firewall status, Secure Boot state, TPM status, BitLocker protection status, and local Windows Update history. Unavailable data remains unknown; update history is not a scan for pending updates.
+- Captures a user-requested point-in-time IPv4 TCP/UDP endpoint inventory associated with process IDs. Process path, start time, and file-company metadata are included when accessible. File-company metadata is not digital-signature verification.
+- Compares selected current-user and machine-wide `Run`/`RunOnce` registry entries across user-requested captures. The first capture establishes a baseline.
+- Offers optional local chat through Ollama on `127.0.0.1:11434`, grounded in the latest readings and up to 10 startup timeline events. Chat history remains in app memory for the current session.
+- Stores preferences, inventory, timeline records, and alert history locally.
 
-Performance readings, security checks, connection metadata, settings, alert history, and startup inventory are processed locally. Preferences are stored in `%LOCALAPPDATA%\AegisSeeker\settings.json`; retained timeline events and alert history are pruned from the local database. Settings affect Aegis Seeker only except the explicitly opted-in current-user startup entry; this does not require elevation. Security inventory is captured when requested and is not continuous monitoring; connections are not persisted. The connection table contains IPv4 endpoint/process metadata only, not traffic contents; established TCP direction can be indeterminate and UDP has no remote endpoint in this snapshot. File-company metadata is not signature verification. Secure Boot, TPM, BitLocker, and update-history readings are best-effort Windows-reported checks; unavailable provider data remains unknown, and update history is not a pending-update scan.
+The app does not inspect network traffic contents, upload diagnostic data, remove or block items, run as administrator, install a background service, or change Windows security settings. Opening Windows Security/Settings is user initiated. Optional launch-on-sign-in is off by default and uses the current user's startup registration.
 
-The current change timeline covers selected Run/RunOnce registry entries only; services and scheduled tasks are not currently inventoried. Alert Hub stores one rolling history record per alert type, supports dismissal/restoration, and counts repeated observations; configurable alert thresholds are not yet available. GPU readings, startup impact estimates, and performance trends are not currently provided because this milestone does not have a supported collection path for them.
+## Requirements
 
-Aegis Seeker complements, but does not replace, antivirus, firewall, or other security products. Its inventory cannot prove a device is safe or detect every threat. An unfamiliar process or endpoint is not, by itself, evidence of malicious activity.
+- Windows 10 or later (WPF and the Windows APIs used by the app are Windows-specific).
+- .NET 10 SDK.
+- Git to clone the repository.
+- Optional: [Ollama](https://ollama.com/) and a locally installed model to use chat.
 
-The interface presents evidence and limitations alongside each snapshot so users can make informed decisions. Any future system-changing action should require explicit user approval, a safe preview, and a clear way to undo it; this app currently performs no system-changing actions.
+No administrator privileges are required for normal development or app use. Some Windows-reported checks and process details may be unavailable to a standard user; the app should present unavailable readings as unknown rather than infer a disabled state.
+
+## Get started
+
+From PowerShell at the repository root:
+
+```powershell
+dotnet restore AegisSeeker.sln
+dotnet build AegisSeeker.sln --configuration Release --no-restore
+dotnet test AegisSeeker.sln --configuration Release --no-build
+dotnet run --project src\AegisSeeker.App\AegisSeeker.App.csproj
+```
+
+The test project targets `net10.0`; Windows-specific integration tests skip their OS-dependent checks on non-Windows systems. The WPF application itself targets `net10.0-windows`.
 
 ## Optional local assistant
 
-Install Ollama on this PC and install a model, for example:
+Install Ollama on the same PC and download a model, for example:
 
 ```powershell
 ollama pull llama3.2
 ```
 
-Keep the Ollama runtime available on its default local API at `127.0.0.1:11434`. The app uses that loopback address only, does not use a proxy or cloud model, and reports when Ollama or the selected model is unavailable. The local model may use substantial CPU, memory, or GPU while generating replies; disabling the assistant in Settings stops Aegis Seeker requests but does not stop or manage the Ollama process. Chat history is not saved across app restarts.
+Keep the Ollama runtime available on its default local API at `127.0.0.1:11434`, then enable the assistant in Aegis Seeker Settings and choose the installed model. The client uses loopback only, disables proxies and redirects, and does not send requests to a cloud model. The model may use substantial CPU, memory, or GPU while generating replies. Turning off chat stops Aegis Seeker requests; it does not stop or manage the Ollama process. Chat history is not saved across app restarts.
 
-## Run
+## Project layout
 
-Install the .NET 10 SDK, then from the repository root run:
-
-```powershell
-dotnet run --project src\AegisSeeker.App
+```text
+src/
+  AegisSeeker.App/       WPF UI, theme, dialogs, tray behavior, app integration
+  AegisSeeker.Core/      Settings, local persistence, advisors, and Windows readers
+tests/
+  AegisSeeker.Core.Tests/ Core logic, persistence, and Windows integration tests
 ```
 
-Run the focused core tests with:
+The Core project contains the read-only collection and interpretation logic, small data models, and SQLite repositories. The App project composes those services into a WPF interface and owns user interactions. Tests focus on portable logic and local persistence; APIs that require Windows are guarded by Windows-specific tests.
 
-```powershell
-dotnet test tests\AegisSeeker.Core.Tests
-```
+## Local data and coverage
+
+App data is stored under `%LOCALAPPDATA%\AegisSeeker`:
+
+- `settings.json` contains app preferences.
+- `inventory.db` contains startup inventory/timeline records and Alert Hub history.
+
+Timeline and alert records are pruned according to the selected retention period. Connection snapshots are not persisted. Chat history is in memory only. Clearing app data requires confirmation, resets preferences, clears the app's inventory and alert history, and removes only Aegis Seeker's own current-user startup registration. It leaves unrelated files, registry values, Ollama models, and Windows settings untouched.
+
+Security inventory is captured when requested; it is not continuous monitoring. Network inventory is a point-in-time IPv4 endpoint/process-metadata snapshot, not packet or traffic-content inspection. A listening port does not prove a remote computer connected; established TCP direction can be indeterminate, UDP has no remote endpoint in this snapshot, and brief connections may be missed. Process metadata can be unavailable for protected or short-lived processes.
+
+Security posture checks cover selected Windows-reported settings only. WMI/provider failures and access limits can produce unknown status. File-company metadata is descriptive file-version information, not a signature/trust verdict. Update history reports a local history entry; it does not establish that Windows has no pending updates. The startup timeline currently covers selected `Run`/`RunOnce` entries only, not services or scheduled tasks.
+
+GPU readings, sustained trend history, startup-impact estimates, configurable alert thresholds, service/task inventory, and IPv6 connection inventory are not currently provided. The app does not diagnose malware, prove a PC is safe, or replace antivirus, firewall, or other security products. An unfamiliar process or endpoint alone is not evidence of malicious activity.
+
+## Contributing and development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and [SECURITY.md](SECURITY.md) for vulnerability-reporting guidance.
+
+CI builds and tests the solution on Windows with .NET 10. Run the same commands locally before opening a pull request. Keep changes focused, preserve the local-only and read-only product boundaries, add targeted tests for behavior changes, and update docs when collection coverage or privacy behavior changes.
+
+## License
+
+No license file is included yet. Do not assume permission to use, modify, or distribute this repository until its maintainer selects and adds a license.

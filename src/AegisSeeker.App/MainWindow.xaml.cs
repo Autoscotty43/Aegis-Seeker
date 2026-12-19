@@ -369,7 +369,7 @@ public partial class MainWindow : Window
         MemoryValueText.Text = $"{snapshot.MemoryUsagePercent:F0}%";
         MemoryUsageBar.Value = snapshot.MemoryUsagePercent;
         MemoryDetailsText.Text =
-            $"{FormatBytes(snapshot.MemoryUsedBytes)} used of {FormatBytes(snapshot.MemoryTotalBytes)} physical memory.";
+            $"{BinarySizeFormatter.Format(snapshot.MemoryUsedBytes)} used of {BinarySizeFormatter.Format(snapshot.MemoryTotalBytes)} physical memory.";
 
         if (snapshot.SystemDriveFreePercent is { } freePercent)
         {
@@ -377,7 +377,7 @@ public partial class MainWindow : Window
             StorageValueText.Text = $"{usedPercent:F0}% used";
             StorageUsageBar.Value = usedPercent;
             StorageDetailsText.Text =
-                $"{snapshot.SystemDrive} - {FormatBytes(snapshot.SystemDriveFreeBytes)} free of {FormatBytes(snapshot.SystemDriveTotalBytes)}.";
+                $"{snapshot.SystemDrive} - {BinarySizeFormatter.Format(snapshot.SystemDriveFreeBytes)} free of {BinarySizeFormatter.Format(snapshot.SystemDriveTotalBytes)}.";
         }
         else
         {
@@ -1023,20 +1023,6 @@ public partial class MainWindow : Window
     {
         PerformanceSampleText.Text = "Live readings unavailable";
         StatusText.Text = $"Performance sample failed: {exception.Message}";
-    }
-
-    private static string FormatBytes(ulong bytes)
-    {
-        var value = (double)bytes;
-        var unit = 0;
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return $"{value:F1} {units[unit]}";
     }
 
     private void CaptureButton_Click(object sender, RoutedEventArgs e)

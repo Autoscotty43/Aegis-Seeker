@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible problem with Aegis Seeker.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include passwords, tokens, private personal data, or sensitive security incident details. Use the repository's private reporting option for vulnerabilities.
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      description: Include the release version or commit if known.
+    validations:
+      required: false
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that reproduce the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant error or logs
+      description: Remove personal paths and sensitive information before posting.
+    validations:
+      required: false

@@ -35,11 +35,11 @@ public static class LocalAssistantContext
             builder.AppendLine($"- Snapshot time (UTC): {performance.CapturedAt.ToUniversalTime():O}");
             builder.AppendLine($"- CPU use: {FormatPercent(performance.CpuUsagePercent)}");
             builder.AppendLine(
-                $"- Physical memory: {FormatBytes(performance.MemoryUsedBytes)} used of {FormatBytes(performance.MemoryTotalBytes)} ({performance.MemoryUsagePercent.ToString("F0", CultureInfo.InvariantCulture)}%).");
+                $"- Physical memory: {BinarySizeFormatter.Format(performance.MemoryUsedBytes, CultureInfo.InvariantCulture)} used of {BinarySizeFormatter.Format(performance.MemoryTotalBytes, CultureInfo.InvariantCulture)} ({performance.MemoryUsagePercent.ToString("F0", CultureInfo.InvariantCulture)}%).");
             var driveFreePercent = performance.SystemDriveFreePercent;
             builder.AppendLine(driveFreePercent is null
                 ? "- System drive free space: not available."
-                : $"- System drive {LimitText(performance.SystemDrive, 80)}: {FormatBytes(performance.SystemDriveFreeBytes)} free of {FormatBytes(performance.SystemDriveTotalBytes)} ({driveFreePercent.Value.ToString("F0", CultureInfo.InvariantCulture)}% free).");
+                : $"- System drive {LimitText(performance.SystemDrive, 80)}: {BinarySizeFormatter.Format(performance.SystemDriveFreeBytes, CultureInfo.InvariantCulture)} free of {BinarySizeFormatter.Format(performance.SystemDriveTotalBytes, CultureInfo.InvariantCulture)} ({driveFreePercent.Value.ToString("F0", CultureInfo.InvariantCulture)}% free).");
         }
 
         var events = recentEvents.Take(MaximumTimelineEvents).ToArray();
@@ -109,20 +109,6 @@ public static class LocalAssistantContext
         value is { } percent
             ? $"{percent.ToString("F0", CultureInfo.InvariantCulture)}%"
             : "not available yet (the CPU needs two samples)";
-
-    private static string FormatBytes(ulong bytes)
-    {
-        var value = (double)bytes;
-        var unit = 0;
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return $"{value.ToString("F1", CultureInfo.InvariantCulture)} {units[unit]}";
-    }
 
     private static string LimitText(string value, int maximumLength)
     {

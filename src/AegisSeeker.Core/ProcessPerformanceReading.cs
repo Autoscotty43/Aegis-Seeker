@@ -14,24 +14,10 @@ public sealed record ProcessPerformanceReading(
         : "Collecting / unavailable";
 
     public string WorkingSetLabel => WorkingSetBytes is { } bytes
-        ? FormatBytes((ulong)Math.Max(0, bytes))
+        ? BinarySizeFormatter.Format((ulong)Math.Max(0, bytes))
         : "Unavailable";
 
     public string IoLabel => ReadBytes is { } read && WrittenBytes is { } written
-        ? $"{FormatBytes(read)} read / {FormatBytes(written)} written"
+        ? $"{BinarySizeFormatter.Format(read)} read / {BinarySizeFormatter.Format(written)} written"
         : "Unavailable";
-
-    private static string FormatBytes(ulong bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        var value = (double)bytes;
-        var unit = 0;
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return $"{value:F1} {units[unit]}";
-    }
 }
