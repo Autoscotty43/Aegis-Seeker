@@ -60,6 +60,14 @@ tests/
 
 The Core project contains the read-only collection and interpretation logic, small data models, and SQLite repositories. The App project composes those services into a WPF interface and owns user interactions. Tests focus on portable logic and local persistence; APIs that require Windows are guarded by Windows-specific tests.
 
+## Showcase
+
+<img width="1096" height="647" alt="Screenshot 2026-12-19 114556" src="https://github.com/user-attachments/assets/071fca92-d821-4b59-b998-7ffa573788b7" />
+
+<img width="1101" height="786" alt="image" src="https://github.com/user-attachments/assets/d45c3376-5923-472a-b469-e91d3512dd8e" />
+
+<img width="1098" height="791" alt="image" src="https://github.com/user-attachments/assets/6ae36ea3-b20b-40cb-a0a8-d2fdea49eb23" />
+
 ## Local data and coverage
 
 App data is stored under `%LOCALAPPDATA%\AegisSeeker`:
