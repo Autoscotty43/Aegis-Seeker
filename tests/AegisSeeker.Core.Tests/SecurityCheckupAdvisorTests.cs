@@ -42,6 +42,22 @@ public sealed class SecurityCheckupAdvisorTests
     }
 
     [Fact]
+    public void ReadBitLockerOrUnknown_MapsUnsupportedWmiOperationsToUnknown()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var check = WindowsAdditionalSecurityChecksReader.ReadBitLockerOrUnknown(
+            () => throw new InvalidOperationException("The WMI method is unsupported."));
+
+        Assert.Equal(SecurityPostureState.Unknown, check.State);
+        Assert.Contains("could not read BitLocker", check.Evidence);
+        Assert.Contains("volume-encryption provider", check.Source);
+    }
+
+    [Fact]
     public void CreateUpdateHistoryCheck_ExplainsHistoryIsNotAnUpToDateCheck()
     {
         var check = SecurityCheckupAdvisor.CreateUpdateHistoryCheck(

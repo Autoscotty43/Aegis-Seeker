@@ -99,7 +99,28 @@ public sealed class WindowsAdditionalSecurityChecksReader
         }
     }
 
-    private static SecurityPostureItem ReadBitLocker()
+    private static SecurityPostureItem ReadBitLocker() =>
+        ReadBitLockerOrUnknown(ReadBitLockerQuery);
+
+    internal static SecurityPostureItem ReadBitLockerOrUnknown(
+        Func<SecurityPostureItem> readBitLockerStatus)
+    {
+        ArgumentNullException.ThrowIfNull(readBitLockerStatus);
+        try
+        {
+            return readBitLockerStatus();
+        }
+        catch (InvalidOperationException)
+        {
+            return SecurityPostureAdvisor.UnknownCheck(
+                "Drive encryption",
+                "BitLocker protection",
+                "Windows could not read BitLocker protection status for the available volumes.",
+                "Windows volume-encryption provider");
+        }
+    }
+
+    private static SecurityPostureItem ReadBitLockerQuery()
     {
         try
         {
