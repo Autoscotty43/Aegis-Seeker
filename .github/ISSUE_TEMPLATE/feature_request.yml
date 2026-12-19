@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest a focused improvement to Aegis Seeker.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Aegis Seeker is local-first and focuses on read-only, evidence-based PC observations. Explain any collection, privacy, or Windows-setting implications.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What user problem or workflow should this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested approach
+      description: Describe the outcome you would like, not just an implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Privacy and safety considerations
+      description: Note data collected, permissions required, system changes, or important limitations.
+    validations:
+      required: false
