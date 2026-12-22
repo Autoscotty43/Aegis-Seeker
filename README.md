@@ -91,4 +91,4 @@ CI builds and tests the solution on Windows with .NET 10. Run the same commands 
 
 ## License
 
-No license file is included yet. Do not assume permission to use, modify, or distribute this repository until its maintainer selects and adds a license.
+This project is distributed under the MIT License. See [LICENSE](LICENSE).
